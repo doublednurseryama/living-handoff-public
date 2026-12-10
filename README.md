@@ -1,5 +1,7 @@
 # Living Handoff
 
+**AI development disclosure:** Living Handoff is AI-generated and AI-assisted software under human direction. We openly record the models, configured reasoning effort when known, contributions and verification evidence in [AI Development Provenance](AI-PROVENANCE.md). This record is maintained going forward; historical gaps are explicitly marked, not guessed.
+
 **Continuity management for people and AI development assistants.**
 
 Living Handoff helps preserve the knowledge, decisions, progress and purpose necessary for work to continue across interruptions, changing personnel, technology and time. It is an offline-first, Git-backed toolkit for software projects.
