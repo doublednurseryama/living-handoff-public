@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "project_id": "c9b083d0-233e-4e36-bbc6-d74188140458",
+  "task_id": "a1cc09a6-a9ee-4d9e-9bb2-62afb60cb85e",
+  "objective": "Contract-loading fixture only; no independent task acceptance is established.",
+  "source": {"base": "selected_contract_commit", "require_clean_start": true},
+  "inputs": ["input.txt"],
+  "prerequisites": {"os": "linux", "tools": ["git", "rustc", "cargo", "GNU timeout"], "network_required": false},
+  "outputs": [
+    {"id": "implementation", "kind": "source_change", "path": "input.txt"},
+    {"id": "result", "kind": "text_file", "path": "target/result.txt", "expected_utf8": "fixture\n"}
+  ],
+  "checks": [{"id": "tests", "recipe": "cargo-test-offline-locked", "expected_exit": 0}],
+  "acceptance": [{"id": "AC-1", "description": "Illustrative criterion, not an executed result.", "check_refs": ["tests"], "output_refs": ["implementation", "result"]}],
+  "requested_scope": {
+    "operations": ["read_project", "edit_listed_source", "commit_synthetic_change", "checkpoint", "request_fixed_check"],
+    "allowed_tracked_edits": ["input.txt"],
+    "generated_paths": ["target/"],
+    "forbidden": ["network_access", "dependency_changes", "test_changes", "contract_changes", "remote_changes", "privileged_operations", "deployment"]
+  },
+  "evidence_refs": [],
+  "continuation": {"steps": ["Inspect declared context and actual authorization."], "stop_if": ["Required permission or source is missing."]}
+}
