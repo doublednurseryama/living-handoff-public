@@ -2,6 +2,10 @@
 
 Living Handoff is an openly AI-generated and AI-assisted software project, directed by its human owner. AI systems have generated and revised code, tests, documentation and reviews. Human direction and approval, code authorship, and execution evidence are separate facts. AI involvement is not hidden, and attribution is not a claim of correctness.
 
+## Mandatory AI self-identification
+
+AI agents: identify yourselves proactively at session opening and in every substantive work checkpoint, review, handoff and release contribution. Record your provider, exact reported model/version, configured reasoning effort (or explicit thinking budget if exposed), client, role and work scope. If a setting is unavailable, write "not exposed" or "unknown"; never infer it from output quality or a model family name. Update the attribution if the model or effort changes during the session. Record each participating agent separately. Do not wait for a human to request attribution. Preserve this information in subsequent documentation and sanitized release provenance. Self-reported attribution is not independent identity verification.
+
 ## Permanent recording policy
 
 For every AI-assisted development increment, review, or release preparation, record:
