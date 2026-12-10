@@ -25,6 +25,6 @@ For Living Handoff's own public distribution, the owner intends to publish a san
 |---|---|---|---|
 | Early core CLI, lifecycle, task contracts and readiness | AI-assisted development; exact model/version not established for each increment | Not captured | Historical per-increment attribution incomplete |
 | C2 synthetic execution journal | OpenAI Codex; exact model/version not established | Not captured | Client and role recorded; model/effort not established |
-| Public-edition preparation and provenance documentation, 2026-12-10 | OpenAI ChatGPT, GPT-6.2 | Not exposed | Documentation and source transfer only; not original Rust authorship |
+| Public-edition preparation and provenance documentation, 2026-12-10 | OpenAI ChatGPT, GPT-6.2 Sol | Medium (owner-reported setting) | Documentation and source transfer only; not original Rust authorship; attribution clarified by owner on 2026-12-10 |
 
 Do not retroactively assign a model or reasoning setting to historical code without evidence. This is a living disclosure, not a complete historical authorship inventory.
