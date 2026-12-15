@@ -6,7 +6,7 @@ Imagine opening a project on Monday morning. The last message says “Tests pass
 
 Git can tell you what changed. The message tells you what someone remembers. You still need to know which version passed, whether the second run finished and what you have permission to do next.
 
-Living Handoff is a project to keep those answers with the work so people and AI assistants can continue across interruptions, machines and changes of stewardship. We call that **continuity management**.
+Living Handoff is an independent, noncommercial research project in **continuity management**. We ask a practical question. What is the smallest record that lets someone else continue the work, understand what remains uncertain and know which actions they can take?
 
 **December 2026 · Project introduction.** This edition contains documentation and a hands-on exercise. The software is under development. There is no installation step or software release here.
 
@@ -14,7 +14,9 @@ Living Handoff is a project to keep those answers with the work so people and AI
 
 ## Why this matters
 
-While switching between AI assistants and computers, the project owner kept having to reconstruct decisions that made perfect sense a few days earlier. A single missing instruction could change what the next assistant did.
+The project began as a side investigation while its owner was responsible for creating and maintaining data assets. Switching between computers and AI assistants often meant reconstructing decisions made just days earlier. A single missing instruction could change what the next assistant did.
+
+We share what we try, where it fails and what we still need to test. If a carefully written note works as well as the prototype, that would be a useful finding.
 
 The same problem can outlast a conversation. When a maintainer retires, the person taking over may inherit a working application and a note saying “Leave this alone until spring.” [Which spring?](journal/07-stewardship.md) Who can lift the restriction?
 
