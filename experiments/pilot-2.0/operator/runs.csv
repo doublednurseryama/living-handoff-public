@@ -1,0 +1,1 @@
+pair_id,run_id,case,condition,writer_order,recipient_order,writer_model,writer_effort,recipient_model,recipient_effort,isolation,tools,writer_seconds,recipient_seconds,body_words,marker_error,over_limit,clarifications,repairs,validity,notes
