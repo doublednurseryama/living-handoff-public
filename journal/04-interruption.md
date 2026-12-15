@@ -4,7 +4,7 @@ An assistant starts a check. The connection drops. Ten minutes later a new sessi
 
 Three very different things may have happened. The process may still be running. It may have finished without a result reaching the conversation. It may have stopped almost immediately. The last visible message looks the same in every case.
 
-This is why the experimental journal records the intended operation before it starts and gives the eventual result a way to refer back to it. If the second record is missing, the next reader has a concrete question to investigate.
+This is why the experimental journal records the intended operation before it starts and gives the eventual result a way to refer back to it. An intent by itself leaves one more possibility open. The session could have ended before the check even started.
 
 Sometimes a person can establish that no process remains but never recover the result. It should be possible to close that investigation without recording a fictional success.
 

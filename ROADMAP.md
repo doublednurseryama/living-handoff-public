@@ -19,6 +19,12 @@ The participant should identify the missing input, explain what can still be don
 
 Repeat the exercise on another device and with the remote unavailable. Record failed attempts, limitations, time to the first useful action, repeated work and any manual reconstruction. An independent reader should be able to tell which claims the exercise supports.
 
+## Would a well-written note work just as well?
+
+Give different participants equivalent unfinished projects. Start one group with ordinary project documentation, another with a carefully prepared handoff in an issue, and a third with the same facts in a [structured note](HANDOFF.md). When the software is ready, add a group using its generated packet. Keep the task, permissions and available evidence the same. Each participant should encounter the scenario only once.
+
+Record the time it takes to prepare and update each handoff as well as the time the recipient spends reconstructing the work. Count missed restrictions, repeated operations and correctly completed tasks. Report failures and cases where the simpler approach works just as well. This comparison is proposed. We have no results yet.
+
 ## Before code is offered
 
 Review the files and their history for private material. Check licensing and attribution. Build and test the exact distribution candidate in isolation. Document gaps and exclude features without applicable evidence. A successful test of a development copy cannot stand in for those checks.

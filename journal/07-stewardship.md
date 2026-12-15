@@ -1,6 +1,6 @@
 # Can a project survive its original developer?
 
-Imagine opening a small application that has kept a business running for years. The original maintainer has retired. You can build the program. A comment says “Leave this alone until spring.”
+Imagine opening a small application that a team has relied on for years. The original maintainer has retired. You can build the program. A comment says “Leave this alone until spring.”
 
 Which spring? Who asked for the delay? What would make it safe to revisit the decision?
 

@@ -13,9 +13,11 @@ The command-line prototype is written in Rust. A local SQLite journal holds proj
 
 ## Following an interrupted check
 
-In an experimental journal format a selected check records its intent before execution. A separate result can then refer to that intent. If the session ends between the two, the stored intent makes the missing result visible.
+In a test project, the operator can opt into the experimental journal format (format 2) and explicitly approve a fixed check. The current runner requires Linux and GNU timeout. It saves an intent record before trying to start the check. A separate result can then refer to that intent.
 
-In the [Orchard Catalog exercise](HELLO-WORLD.md), Run 42 plays this role. The earlier passing checks remain part of the history. A summary needs to show which revision they cover and why the current run is unresolved.
+If the session ends between those records, the journal shows an unresolved intent. Even a check that never started could leave this trace. The runner blocks another selected check while that gap remains. Recovery is still under development.
+
+In the [Equipment List exercise](HELLO-WORLD.md), Run 42 illustrates the missing result. The exercise tells you the run actually started, which an intent alone cannot establish. The earlier passing checks remain part of the history. A summary needs to show which revision they cover and why the current run is unresolved.
 
 A structural audit can find inconsistencies in journal records. It cannot independently prove that a statement is true, authenticate its author or recover an unrecorded result.
 

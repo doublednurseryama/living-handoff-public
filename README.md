@@ -12,6 +12,12 @@ Living Handoff is a project to keep those answers with the work so people and AI
 
 [Try the two-minute handoff](HELLO-WORLD.md) · [Read the first field note](journal/01-why.md) · [See what we tested](EXPERIMENTS.md)
 
+## Why this matters
+
+While switching between AI assistants and computers, the project owner kept having to reconstruct decisions that made perfect sense a few days earlier. A single missing instruction could change what the next assistant did.
+
+The same problem can outlast a conversation. When a maintainer retires, the person taking over may inherit a working application and a note saying “Leave this alone until spring.” [Which spring?](journal/07-stewardship.md) Who can lift the restriction?
+
 ## A useful handoff can be short
 
 > **Goal** — Check the change to the import routine.  
@@ -21,11 +27,15 @@ Living Handoff is a project to keep those answers with the work so people and AI
 
 That is a fictional example. It gives the next person enough information to make progress without mistaking an old success for a current one.
 
+[Copy the blank handoff](HANDOFF.md) into a project you know. Ask someone else to use it. Where do they still have to guess?
+
 ## What exists today
 
 A Rust command-line prototype records project events in a local SQLite journal, observes Git revisions and produces readable summaries. Development work includes ways to represent interrupted checks. We are still testing how well a fresh session can turn those records into useful work.
 
 The goal is for someone to open an unfamiliar project, find a specific unfinished task, check what is safe to do and complete the authorized work. We have seen encouraging recoveries and failures worth studying. The full goal still needs independent demonstration.
+
+A careful team can already capture these facts in an issue or a text file. The software aims to catch problems that are easy to miss by hand, such as a passing result attached to an older version. Whether it saves enough reconstruction work to justify the effort of maintaining the record is an [open question](ROADMAP.md).
 
 ## Where to start
 
@@ -38,11 +48,16 @@ The goal is for someone to open an unfamiliar project, find a specific unfinishe
 | Follow one event from a journal to a summary | [Architecture](ARCHITECTURE.md) |
 | Inspect a local model's successes and failures | [Experiments](EXPERIMENTS.md) |
 | See what would justify releasing code | [Roadmap](ROADMAP.md) |
+| Look up terms such as revision and worktree | [Short glossary](FAQ.md#short-glossary) |
 | Ask about privacy, AI or availability | [Frequently asked questions](FAQ.md) |
 | Browse the stories behind the project | [Development journal](journal/README.md) |
 
+## How to read the evidence
+
+The exercise and backup story are **fictional**. The field experiences are **owner reports**. The local-model results come from **internal experiments**. The roadmap describes **proposed tests**. A full handoff still awaits independent demonstration.
+
 ## Help us improve the example
 
-Try the exercise with someone who has never seen this project. Where did they have to guess? Which sentence helped them decide what to do next? We welcome feedback using invented examples. Please keep private conversations, project records and credentials out of public feedback.
+Try the exercise with someone new to the project. [Tell us where they hesitated](FAQ.md#how-can-i-help) using only fictional details.
 
-**AI development disclosure.** People direct the project. AI systems have generated and reviewed code, tests and writing, including this introduction. [Authorship and evidence](AI-PROVENANCE.md) · [MIT license](LICENSE)
+**AI development disclosure.** The project owner directs the work. Here, “we” refers to the owner and the AI assistants involved in development. AI systems have generated and reviewed code, tests and writing, including this introduction. [Authorship and evidence](AI-PROVENANCE.md) · [MIT license](LICENSE)
