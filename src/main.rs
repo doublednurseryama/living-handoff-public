@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 use clap::{Parser, Subcommand};
-use execution::{Execution, Outcome};
-use rusqlite::{params, Connection, OpenFlags, TransactionBehavior};
+use execution::{Execution, LockObservation, Outcome, ResolutionReason, UnknownOutcome};
+use rusqlite::{
+    params, Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     error::Error,
@@ -11,6 +13,8 @@ use std::{
 };
 use uuid::Uuid;
 mod execution;
+mod integrity;
+mod lock;
 mod runner;
 mod task_contract;
 
@@ -81,6 +85,23 @@ enum Action {
         #[arg(long)]
         approve: bool,
     },
+    /// Close a pending format-2 execution intent as outcome unknown. Never infers
+    /// an outcome and never reruns the check.
+    ResolveIntent {
+        /// Full ID of the pending intent, exactly as audit or packet reports it.
+        #[arg(long)]
+        intent_id: String,
+        #[arg(long, value_enum)]
+        reason: ResolutionReason,
+        /// Operator note recorded with the resolution.
+        #[arg(long)]
+        note: String,
+        /// Confirm that no run of this intent is active on any host.
+        #[arg(long)]
+        confirm_no_active_run: bool,
+        #[arg(long)]
+        approve: bool,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,18 +120,23 @@ struct Event {
     revision: Revision,
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
     execution: Option<Execution>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    chain: Option<integrity::Chain>,
 }
 
 impl Event {
     fn decode(payload: &str) -> serde_json::Result<Self> {
         let mut event: Self = serde_json::from_str(payload)?;
-        // Format 1 treated execution as an unknown field. Decode it only for format 2.
+        // Format 1 treated these as unknown fields. Decode them only for format 2.
         if event.schema == 2 {
             #[derive(Deserialize)]
-            struct ExecutionField {
+            struct Format2Fields {
                 execution: Option<Execution>,
+                chain: Option<integrity::Chain>,
             }
-            event.execution = serde_json::from_str::<ExecutionField>(payload)?.execution;
+            let fields = serde_json::from_str::<Format2Fields>(payload)?;
+            event.execution = fields.execution;
+            event.chain = fields.chain;
         }
         Ok(event)
     }
@@ -197,23 +223,43 @@ fn source_checkpoint(conn: &Connection) -> Result<Event> {
     Ok(Event::decode(&payload)?)
 }
 
-fn append(conn: &Connection, kind: &str, note: String, next: String, rev: Revision) -> Result<()> {
+fn append(
+    tx: &Transaction<'_>,
+    kind: &str,
+    note: String,
+    next: String,
+    rev: Revision,
+) -> Result<()> {
     insert_event(
-        conn,
+        tx,
         Event {
-            schema: journal_version(conn)?,
+            schema: journal_version(tx)?,
             id: Uuid::new_v4().to_string(),
             kind: kind.into(),
             note,
             next,
             revision: rev,
             execution: None,
+            chain: None,
         },
     )
 }
 
-fn insert_event(conn: &Connection, event: Event) -> Result<()> {
-    conn.execute(
+// Activate the guard and link to the stored predecessor in the same write
+// transaction as the append. A failed append rolls back the guard too.
+fn insert_event(tx: &Transaction<'_>, mut event: Event) -> Result<()> {
+    if event.schema == 2 {
+        integrity::install_writer_guard(tx)?;
+        let previous: Option<String> = tx
+            .query_row(
+                "SELECT payload FROM events ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        event.chain = Some(integrity::link(previous.as_deref()));
+    }
+    tx.execute(
         "INSERT INTO events (id, payload) VALUES (?1, ?2)",
         params![event.id, serde_json::to_string(&event)?],
     )?;
@@ -223,7 +269,13 @@ fn insert_event(conn: &Connection, event: Event) -> Result<()> {
 struct Audit {
     count: usize,
     pending: Option<String>,
+    legacy_intent_pending: bool,
+    resolved: usize,
+    integrity: Option<integrity::Summary>,
+    writer_guard_installed: bool,
 }
+
+const MAX_NOTE: usize = 4096;
 
 // Structural consistency only: this does not authenticate history or prove factual claims.
 fn audit(conn: &Connection) -> Result<Audit> {
@@ -238,6 +290,8 @@ fn audit(conn: &Connection) -> Result<Audit> {
     let mut parked = false;
     let mut anchor = None;
     let mut pending = None;
+    let mut chain = integrity::Verifier::default();
+    let mut resolved = 0;
     while let Some(row) = rows.next()? {
         let seq: i64 = row.get(0)?;
         let id: String = row.get(1)?;
@@ -247,6 +301,11 @@ fn audit(conn: &Connection) -> Result<Audit> {
         if event.schema != version || event.id != id || Uuid::parse_str(&id).is_err() {
             return Err(invalid("invalid schema or event ID"));
         }
+        if version == 2 {
+            chain
+                .observe(seq, &payload, event.chain.as_ref())
+                .map_err(invalid)?;
+        }
         let hash = &event.revision.commit;
         if !matches!(hash.len(), 40 | 64) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(invalid("invalid commit identifier"));
@@ -255,18 +314,18 @@ fn audit(conn: &Connection) -> Result<Audit> {
             return Err(invalid("missing initial event"));
         }
         match (version, event.kind.as_str(), event.execution) {
-            (2, "execution_intent", Some(Execution::Intent { check }))
+            (2, "execution_intent", Some(Execution::Intent { check, .. }))
                 if !parked && pending.is_none() =>
             {
                 task_contract::uuid(&id).map_err(|_| invalid("invalid execution intent ID"))?;
                 execution::validate_intent(&check, &event.revision, anchor.as_ref())
                     .map_err(|_| invalid("invalid execution intent association"))?;
-                pending = Some((id, event.revision.commit.len()));
+                pending = Some((id, event.revision.commit.len(), event.chain.is_none()));
                 count += 1;
                 continue;
             }
             (2, "execution_result", Some(Execution::Result { intent_id, .. }))
-                if pending.as_ref().is_some_and(|(id, hash_len)| {
+                if pending.as_ref().is_some_and(|(id, hash_len, _)| {
                     id == &intent_id && *hash_len == event.revision.commit.len()
                 }) =>
             {
@@ -277,7 +336,32 @@ fn audit(conn: &Connection) -> Result<Audit> {
                 count += 1;
                 continue;
             }
-            (_, "execution_intent" | "execution_result", _) | (_, _, Some(_)) => {
+            (
+                2,
+                "execution_resolution",
+                Some(Execution::Resolution {
+                    intent_id,
+                    operator_confirmed_no_active_run: true,
+                    ..
+                }),
+            ) if !parked
+                && pending.as_ref().is_some_and(|(id, hash_len, _)| {
+                    id == &intent_id && *hash_len == event.revision.commit.len()
+                }) =>
+            {
+                task_contract::uuid(&id).map_err(|_| invalid("invalid execution resolution ID"))?;
+                task_contract::commit_id(&event.revision.commit)
+                    .map_err(|_| invalid("invalid observed revision"))?;
+                if event.note.trim().is_empty() || event.note.len() > MAX_NOTE {
+                    return Err(invalid("invalid resolution note"));
+                }
+                pending = None;
+                resolved += 1;
+                count += 1;
+                continue;
+            }
+            (_, "execution_intent" | "execution_result" | "execution_resolution", _)
+            | (_, _, Some(_)) => {
                 return Err(invalid("invalid execution record or transition"));
             }
             _ => {}
@@ -326,7 +410,11 @@ fn audit(conn: &Connection) -> Result<Audit> {
     }
     Ok(Audit {
         count,
-        pending: pending.map(|(id, _)| id),
+        legacy_intent_pending: pending.as_ref().is_some_and(|(_, _, legacy)| *legacy),
+        pending: pending.map(|(id, _, _)| id),
+        resolved,
+        integrity: if version == 2 { chain.finish() } else { None },
+        writer_guard_installed: version == 2 && integrity::writer_guard_installed(conn)?,
     })
 }
 
@@ -343,9 +431,14 @@ fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json
     let mut project = None;
     let mut task = None;
     let mut evidence = Vec::new();
+    let mut executions: Vec<serde_json::Value> = Vec::new();
     for row in rows {
         let (seq, created, payload) = row?;
         let event = Event::decode(&payload)?;
+        if let Some(execution) = &event.execution {
+            project_execution(&mut executions, seq, &created, &event, execution, rev)?;
+            continue;
+        }
         match event.kind.as_str() {
             "init" => project = Some(event.note.clone()),
             "start" => task = Some(event.note.clone()),
@@ -390,8 +483,75 @@ fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json
     });
     if last.schema == 2 {
         state["pending_execution_intent"] = serde_json::json!(audit.pending);
+        executions.reverse();
+        executions.truncate(5);
+        state["execution_evidence"] = serde_json::Value::Array(executions);
+    }
+    if let Some(summary) = &audit.integrity {
+        state["journal_integrity"] = serde_json::json!({
+            "summary": summary,
+            "writer_guard_installed": audit.writer_guard_installed,
+            "scope": "Tamper evidence for stored events before the head. Not authentication; truncation or a rewritten head is detectable only against an externally recorded head digest.",
+        });
     }
     Ok(state)
+}
+
+// Format-2 execution records, one entry per intent. Observations only: a result
+// never establishes task completion, and a pending intent has an unknown outcome.
+fn project_execution(
+    entries: &mut Vec<serde_json::Value>,
+    seq: i64,
+    created: &str,
+    event: &Event,
+    execution: &Execution,
+    observed: &Revision,
+) -> Result<()> {
+    match execution {
+        Execution::Intent { check, toolchain } => entries.push(serde_json::json!({
+            "intent_id": event.id, "intent_seq": seq, "created": created,
+            "check": check, "toolchain": toolchain, "intent_revision": event.revision,
+            "matches_observed_revision": !observed.dirty && event.revision.commit == observed.commit,
+            "state": "pending", "outcome": "unknown",
+        })),
+        Execution::Result {
+            intent_id,
+            started_unix,
+            elapsed_ms,
+            outcome,
+        } => {
+            let entry = entries
+                .iter_mut()
+                .rev()
+                .find(|e| e["intent_id"] == *intent_id)
+                .ok_or("execution result without intent")?;
+            let source_unchanged = !event.revision.dirty
+                && serde_json::to_value(&event.revision)? == entry["intent_revision"];
+            let exit_zero = matches!(outcome, Outcome::Exited { code: 0 });
+            entry["state"] = "result".into();
+            entry["outcome"] = serde_json::to_value(outcome)?;
+            entry["result_seq"] = seq.into();
+            entry["started_unix"] = (*started_unix).into();
+            entry["elapsed_ms"] = (*elapsed_ms).into();
+            entry["result_revision"] = serde_json::to_value(&event.revision)?;
+            entry["source_unchanged"] = source_unchanged.into();
+            entry["effective_success"] = (exit_zero && source_unchanged).into();
+        }
+        Execution::Resolution { intent_id, reason, .. } => {
+            let entry = entries
+                .iter_mut()
+                .rev()
+                .find(|e| e["intent_id"] == *intent_id)
+                .ok_or("execution resolution without intent")?;
+            entry["state"] = "resolved_unknown".into();
+            entry["resolution"] = serde_json::json!({
+                "seq": seq, "created": created, "reason": reason,
+                "note": event.note, "revision": event.revision,
+                "meaning": "operator closed the intent; outcome remains unknown and is not test evidence",
+            });
+        }
+    }
+    Ok(())
 }
 
 fn render_docs(state: &serde_json::Value) -> Result<String> {
@@ -420,6 +580,12 @@ fn render_docs(state: &serde_json::Value) -> Result<String> {
     }
     if state.get("pending_execution_intent").is_some() {
         sections.push(("Pending execution intent", "pending_execution_intent"));
+    }
+    if state.get("execution_evidence").is_some() {
+        sections.push(("Execution evidence (format 2)", "execution_evidence"));
+    }
+    if state.get("journal_integrity").is_some() {
+        sections.push(("Journal integrity (format 2)", "journal_integrity"));
     }
     for (label, key) in sections {
         out.push_str(&format!("## {label}\n\n"));
@@ -494,8 +660,42 @@ fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Action::Audit => {
             let snapshot = conn.transaction()?;
-            let Audit { count, pending } = audit(&snapshot)?;
+            let Audit {
+                count,
+                pending,
+                resolved,
+                integrity,
+                writer_guard_installed,
+                ..
+            } = audit(&snapshot)?;
             println!("Journal structural validation passed: {count} events; authenticity and execution readiness not verified");
+            if let Some(summary) = integrity {
+                if writer_guard_installed {
+                    println!("Format-2 writer guard installed");
+                } else {
+                    println!("Format-2 writer guard absent; legacy appends are not blocked");
+                }
+                match summary.chained_from_seq {
+                    Some(seq) => println!(
+                        "Integrity chain ({}) verified from event {seq}; head {}",
+                        summary.algorithm, summary.head_digest
+                    ),
+                    None => println!(
+                        "Integrity chain not present; legacy format-2 events are unchained"
+                    ),
+                }
+                if summary.unchained_legacy_events > 0 {
+                    println!(
+                        "{} legacy unchained event(s) precede the chain; edits to them are not detectable",
+                        summary.unchained_legacy_events
+                    );
+                }
+            }
+            if resolved > 0 {
+                println!(
+                    "{resolved} execution intent(s) resolved by an operator with outcome unknown"
+                );
+            }
             if let Some(id) = pending {
                 println!("Pending execution intent {id}; outcome unknown");
             }
@@ -570,6 +770,27 @@ fn run(cli: Cli) -> Result<()> {
             }
             run_task_check(&mut conn, &root, &selection, check_id)?;
         }
+        Action::ResolveIntent {
+            intent_id,
+            reason,
+            note,
+            confirm_no_active_run,
+            approve,
+        } => {
+            if !approve {
+                return Err("explicit --approve required to record a resolution".into());
+            }
+            if !confirm_no_active_run {
+                return Err("--confirm-no-active-run required: confirm no run of this intent is active on any host".into());
+            }
+            if journal_version(&conn)? != 2 {
+                return Err("resolve-intent requires a synthetic format-2 journal".into());
+            }
+            if note.trim().is_empty() || note.len() > MAX_NOTE {
+                return Err("a non-empty resolution note of at most 4096 bytes is required".into());
+            }
+            resolve_intent(&mut conn, &root, intent_id, reason, note)?;
+        }
         Action::Packet {
             selection,
             readiness,
@@ -642,7 +863,16 @@ fn run(cli: Cli) -> Result<()> {
         }
         action => {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            audit(&tx)?;
+            let state = audit(&tx)?;
+            // An unchained journal can still accept its legacy writer's result.
+            // Starting a chain now would make that result impossible to append.
+            if state.legacy_intent_pending
+                && state
+                    .integrity
+                    .is_some_and(|summary| summary.chained_from_seq.is_none())
+            {
+                return Err("legacy execution intent is pending; let the original writer finish or explicitly resolve the intent before upgrading".into());
+            }
             let last = latest(&tx)?;
             match action {
                 Action::Start { task, next } => {
@@ -687,12 +917,60 @@ fn run(cli: Cli) -> Result<()> {
     Ok(())
 }
 
+fn resolve_intent(
+    conn: &mut Connection,
+    root: &Path,
+    intent_id: String,
+    reason: ResolutionReason,
+    note: String,
+) -> Result<()> {
+    // Held until the resolution commits, so no new run can start meanwhile.
+    let _lock = lock::ExecutionLock::acquire(root)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let Some(pending) = audit(&tx)?.pending else {
+        return Err("no pending execution intent".into());
+    };
+    if pending != intent_id {
+        return Err("--intent-id does not match the pending intent exactly".into());
+    }
+    if latest(&tx)?.kind == "park" {
+        return Err("resume parked project first".into());
+    }
+    let observed = revision(root)?;
+    task_contract::commit_id(&observed.commit)?;
+    insert_event(
+        &tx,
+        Event {
+            schema: 2,
+            id: Uuid::new_v4().to_string(),
+            kind: "execution_resolution".into(),
+            note,
+            next: String::new(),
+            revision: observed,
+            execution: Some(Execution::Resolution {
+                intent_id: intent_id.clone(),
+                reason,
+                outcome: UnknownOutcome::Unknown,
+                operator_confirmed_no_active_run: true,
+                local_execution_lock: LockObservation::AcquiredByResolver,
+            }),
+            chain: None,
+        },
+    )?;
+    audit(&tx)?;
+    tx.commit()?;
+    println!("Execution intent {intent_id} resolved with outcome unknown; no outcome inferred and no command executed");
+    Ok(())
+}
+
 fn run_task_check(
     conn: &mut Connection,
     root: &Path,
     selection: &task_contract::Selection,
     check_id: String,
 ) -> Result<()> {
+    // Held for the whole attempt and shared with the launched process tree.
+    let lock = lock::ExecutionLock::acquire(root)?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if audit(&tx)?.pending.is_some() {
         return Err("execution intent has no result; outcome unknown".into());
@@ -707,6 +985,38 @@ fn run_task_check(
     }
     let check = selection.fixed_check(root, &before.commit, check_id)?;
     runner::preflight(root)?;
+    // C3-B: a broken toolchain must be refused here, not recorded as a test outcome.
+    let probes = task_contract::fixed_recipe_toolchain(root);
+    let blocked: Vec<String> = probes
+        .iter()
+        .filter(|p| p["status"] == "blocked")
+        .map(|p| {
+            format!(
+                "{} ({})",
+                p["id"].as_str().unwrap_or("tool"),
+                p["reason"].as_str().unwrap_or("blocked")
+            )
+        })
+        .collect();
+    if !blocked.is_empty() {
+        return Err(format!(
+            "toolchain preflight blocked: {}; no intent recorded and nothing executed",
+            blocked.join("; ")
+        )
+        .into());
+    }
+    let toolchain = probes
+        .into_iter()
+        .map(|p| execution::ToolObservation {
+            label: p["id"]
+                .as_str()
+                .unwrap_or("")
+                .trim_start_matches("tool:")
+                .to_owned(),
+            status: p["status"].as_str().unwrap_or("unknown").to_owned(),
+            observed_version: p["observed_version"].as_str().map(str::to_owned),
+        })
+        .collect();
     if revision(root)? != before {
         return Err("source changed during check preparation".into());
     }
@@ -722,21 +1032,26 @@ fn run_task_check(
             note: String::new(),
             next: String::new(),
             revision: before,
-            execution: Some(Execution::Intent { check }),
+            execution: Some(Execution::Intent {
+                check,
+                toolchain: Some(toolchain),
+            }),
+            chain: None,
         },
     )?;
     tx.commit()?;
 
     // A wait or post-run observation error leaves the intent unresolved.
-    let (observed, started_unix, elapsed_ms, outcome, success, launch_error) =
-        match runner::attempt(root)? {
+    let (observed, started_unix, elapsed_ms, outcome, (exited_ok, source_unchanged), launch_error) =
+        match runner::attempt(root, lock.inheritable()?)? {
             runner::Attempt::Completed(result) => {
                 let after = revision(root)?;
                 task_contract::commit_id(&after.commit)?;
                 if after.commit.len() != source_commit.len() {
                     return Err("source object format changed during check".into());
                 }
-                let success = result.success && !after.dirty && after.commit == source_commit;
+                let unchanged = !after.dirty && after.commit == source_commit;
+                let success = (result.success, unchanged);
                 let outcome = match result.exit_code {
                     Some(code) => Outcome::Exited { code },
                     None => Outcome::NoExitCode {},
@@ -762,13 +1077,17 @@ fn run_task_check(
                 started_unix,
                 elapsed_ms,
                 Outcome::LaunchFailed {},
-                false,
+                (false, true),
                 Some(error),
             ),
         };
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if audit(&tx)?.pending.as_deref() != Some(intent_id.as_str()) {
-        return Err("execution intent is no longer pending".into());
+        return Err(format!(
+            "execution intent is no longer pending; observed outcome {} was not recorded",
+            serde_json::to_string(&outcome)?
+        )
+        .into());
     }
     insert_event(
         &tx,
@@ -785,6 +1104,7 @@ fn run_task_check(
                 elapsed_ms: elapsed_ms.try_into()?,
                 outcome,
             }),
+            chain: None,
         },
     )?;
     tx.commit()?;
@@ -793,11 +1113,18 @@ fn run_task_check(
             format!("fixed check could not launch (failure recorded locally): {error}").into(),
         );
     }
+    let success = exited_ok && source_unchanged;
     println!("Task check result recorded locally; success: {success}");
-    if !success {
-        return Err("check failed or source changed".into());
+    match (exited_ok, source_unchanged) {
+        (true, true) => Ok(()),
+        (false, true) => Err("fixed check failed; failing result recorded".into()),
+        (true, false) => {
+            Err("source changed during check; result recorded but not counted as success".into())
+        }
+        (false, false) => {
+            Err("fixed check failed and source changed during check; result recorded".into())
+        }
     }
-    Ok(())
 }
 
 fn main() {
@@ -805,4 +1132,15 @@ fn main() {
         eprintln!("handoff: {error}");
         std::process::exit(1);
     }
+}
+
+#[test]
+fn bundled_sqlite_meets_rustsec_2026_0459_floor() {
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    let linked: String = db
+        .query_row("SELECT sqlite_version()", [], |row| row.get(0))
+        .unwrap();
+    println!("sqlite_version() = {linked}");
+    assert_eq!(linked, rusqlite::version());
+    assert!(rusqlite::version_number() >= 3_054_000);
 }

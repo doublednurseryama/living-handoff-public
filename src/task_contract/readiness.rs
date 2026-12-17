@@ -281,6 +281,84 @@ fn file_finding(id: &str, observation: &Inspection) -> Value {
     }
 }
 
+// Format 1 evidence is never task-associated. Format 2 cites only the latest
+// result whose intent names this contract's identity and single declared check,
+// and only at the observed revision. It never establishes task completion.
+fn required_tests(state: &Value, context: &Value, c: &Contract) -> Value {
+    let Some(records) = state.get("execution_evidence").and_then(Value::as_array) else {
+        return finding(
+            "required_tests",
+            "unknown",
+            "schema-1 evidence is not task-associated; C1 does not execute or promote checks",
+        );
+    };
+    let [check] = c.checks.as_slice() else {
+        return finding(
+            "required_tests",
+            "unknown",
+            "only a single declared check can be associated with format-2 evidence",
+        );
+    };
+    let same = |e: &&Value| {
+        [
+            "project_id",
+            "task_id",
+            "blob_id",
+            "document_path",
+            "selected_commit",
+        ]
+        .iter()
+        .all(|k| e["check"][k] == context[k])
+            && e["check"]["check_id"] == check.id.as_str()
+    };
+    let Some(latest) = records.iter().find(same) else {
+        return finding(
+            "required_tests",
+            "unknown",
+            "no task-associated format-2 result for the selected check in recent evidence",
+        );
+    };
+    let mut result = if latest["matches_observed_revision"] != true {
+        finding(
+            "required_tests",
+            "unknown",
+            "latest task-associated result was observed at a different or dirty revision",
+        )
+    } else if latest["state"] != "result" {
+        finding(
+            "required_tests",
+            "unknown",
+            "latest task-associated execution has no recorded outcome",
+        )
+    } else if latest["outcome"]["status"] == "exited"
+        && latest["outcome"]["code"] == check.expected_exit
+        && latest["source_unchanged"] == true
+    {
+        finding(
+            "required_tests",
+            "satisfied",
+            "latest task-associated format-2 result matched the expected exit at the observed revision; task completion not established",
+        )
+    } else {
+        finding(
+            "required_tests",
+            "blocked",
+            "latest task-associated format-2 result did not match the expected exit or source changed",
+        )
+    };
+    result["evidence_intent_id"] = latest["intent_id"].clone();
+    result
+}
+
+/// Fixed version probes for the tools the fixed recipe launches (C3-B). Probe
+/// results describe availability only, never build or test capability.
+pub(super) fn probe_tools(root: &Path, labels: &[&str]) -> Vec<Value> {
+    labels
+        .iter()
+        .map(|label| native::probe(root, label))
+        .collect()
+}
+
 pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) -> Result<Value> {
     let mut execution = vec![finding(
         "contract",
@@ -387,11 +465,7 @@ pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) 
         }
         execution.push(result);
     }
-    let mut completion = vec![finding(
-        "required_tests",
-        "unknown",
-        "schema-1 evidence is not task-associated; C1 does not execute or promote checks",
-    )];
+    let mut completion = vec![required_tests(state, context, c)];
     for output in &c.outputs {
         let id = format!("output:{}", output.id());
         match output {

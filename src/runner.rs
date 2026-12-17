@@ -36,13 +36,15 @@ pub(crate) fn preflight(root: &Path) -> Result<()> {
 }
 
 pub fn check(root: &Path) -> Result<Evidence> {
-    match attempt(root)? {
+    match attempt(root, Stdio::null())? {
         Attempt::Completed(evidence) => Ok(evidence),
         Attempt::LaunchFailed { error, .. } => Err(error.into()),
     }
 }
 
-pub(crate) fn attempt(root: &Path) -> Result<Attempt> {
+// Format 1 passes a null stdin. Format 2 passes the execution lock descriptor, so
+// the launched process tree keeps the lock held while it runs.
+pub(crate) fn attempt(root: &Path, stdin: Stdio) -> Result<Attempt> {
     preflight(root)?;
     let started_unix = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let start = Instant::now();
@@ -58,7 +60,7 @@ pub(crate) fn attempt(root: &Path) -> Result<Attempt> {
             "--locked",
         ])
         .current_dir(root)
-        .stdin(Stdio::null())
+        .stdin(stdin)
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn();

@@ -72,6 +72,9 @@ impl Fixture {
             commit: String::new(),
         };
         f.git(&["init", "--object-format", format]);
+        // These fixtures remove or replace loose objects directly.
+        f.git(&["config", "gc.auto", "0"]);
+        f.git(&["config", "maintenance.auto", "false"]);
         fs::write(f.root.join(".git/info/exclude"), ".handoff/\ntarget/\n").unwrap();
         fs::create_dir(f.root.join("tasks")).unwrap();
         fs::write(f.root.join("tasks/task.json"), CONTRACT).unwrap();
@@ -653,7 +656,21 @@ fn oversized_blobs_and_missing_promisor_objects_are_not_fetched() {
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("64 KiB"));
     let oid = f.git(&["rev-parse", &format!("{}:tasks/task.json", f.commit)]);
-    fs::remove_file(f.root.join(".git/objects").join(&oid[..2]).join(&oid[2..])).unwrap();
+    assert_eq!(f.git(&["cat-file", "-t", &oid]), "blob");
+    let loose = f.root.join(".git/objects").join(&oid[..2]).join(&oid[2..]);
+    fs::remove_file(&loose)
+        .unwrap_or_else(|error| panic!("remove loose contract blob {}: {error}", loose.display()));
+    let missing = Command::new("git")
+        .current_dir(&f.root)
+        .args(["cat-file", "-e", &oid])
+        .output()
+        .unwrap();
+    assert_eq!(
+        missing.status.code(),
+        Some(1),
+        "expected contract blob {oid} to be unavailable before configuring the promisor remote: {}",
+        String::from_utf8_lossy(&missing.stderr)
+    );
     f.git(&[
         "config",
         "remote.origin.url",

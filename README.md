@@ -1,50 +1,33 @@
 # Living Handoff
 
-**AI development disclosure:** Living Handoff is AI-generated and AI-assisted software under human direction. We openly record the models, configured reasoning effort when known, contributions and verification evidence in [AI Development Provenance](AI-PROVENANCE.md). This record is maintained going forward; historical gaps are explicitly marked, not guessed.
+**Continuity management for people working with AI.**
 
-**Continuity management for people and AI development assistants.**
+Living Handoff helps carry the state of a project across interruptions, sessions, models and tools: what is known, what changed, what is still unresolved, who can authorize action, and the next permitted step.
 
-Living Handoff helps preserve the knowledge, decisions, progress and purpose necessary for work to continue across interruptions, changing personnel, technology and time. It is an offline-first, Git-backed toolkit for software projects.
+You can try it in an ordinary chat without installing anything.
 
-## Development preview
+- **[START HERE](START-HERE.md)** — the short introduction to give a new assistant.
+- [All LH commands](docs/commands.md) — conversational shorthand, natural language and capability fallback.
+- [COPY HERE](docs/copy-here.md) — bring actual terminal results back into a conversation.
+- [Local software](docs/cli.md) — the Rust `handoff` executable, its commands and limitations.
+- [Early research](research/README.md) — field observations and testable questions.
+- [Try the research exercises](research/experiments.md) — fictional scenarios, no external actions required.
+- [Validation and limitations](docs/validation.md) · [AI development transparency](AI-PROVENANCE.md) · [MIT license](LICENSE).
 
-This is an early development snapshot, not a production-ready release. The source package version is 0.1.0; no public release has been approved. Do not use this preview as the sole copy of important project records.
+## What is available
 
-The CLI provides a local SQLite event journal, Git revision observations, lifecycle checkpoints, structural audit, deterministic documentation, export and resume packets. It also includes experimental task contract selection, readiness observation and opt-in synthetic format-2 execution intent/result records.
+| Level | What you can use |
+| --- | --- |
+| Chat only | A portable instruction sheet, project selection, checkpoints, explicit unknowns and next steps. |
+| Reduced | The same method using authorized accessible documents or Git, when the canonical journal is unavailable. |
+| Local software | Git-linked SQLite journal, lifecycle notes, structural audit, task-contract projections, readiness checks and limited approved execution in synthetic format-2 journals. |
 
-Journal audit checks structural consistency; it does not authenticate history, prove factual assertions or prevent malicious database modification. An unfinished execution intent blocks further checks; recovery is not implemented in this snapshot. Task contract selection does not grant authority. Automatic synchronization, encrypted backups, remote orchestration, and independently verified cold-start completion are not established.
+Use the highest level of verified capability available. When a capability is unavailable, continue with the simplest sufficient method, preserve limitations and reconcile when possible. Never substitute an assumption for verification or permission.
 
-## Build and try locally
+The conversational requests are not shell commands. The executable is named `handoff`. Neither a prompt nor the software creates universal memory, cross-provider synchronization or authorization. No installation is necessary to use the method.
 
-Requirements: Rust/Cargo, Git, a C toolchain for bundled SQLite, and GNU timeout for the Linux fixed test runner. Initial dependency retrieval requires network access or a prepared local Cargo cache.
+## Intended audience
 
-```sh
-cargo build --locked
-cargo test --locked
-cargo test --offline --locked
-cargo run --locked -- --help
-```
+People who use AI for ongoing work and researchers interested in continuity, communication, interruptions, authority and the portability of project state. This is an early-stage project, not a claim that the technique outperforms every capable assistant.
 
-In a disposable Git project with an initial commit, use the built binary or install with `cargo install --path . --locked`:
-
-```sh
-handoff init "Synthetic project"
-handoff start "Review example" "Inspect example files"
-handoff checkpoint "Recorded example decision" "Review next task"
-handoff status
-handoff audit
-handoff verify
-handoff docs
-handoff packet
-handoff export
-```
-
-Keep the project-local .handoff directory private and backed up. Export and packet output may contain private notes; inspect before sharing. The scripts directory contains optional development helpers that can install software or send a strictly formatted receipt to a verified private repository; read them before using them. They are not needed for normal CLI use.
-
-## Direction
-
-Documentation integrity, offline portability and recoverable project context are foundational. Future work includes authenticated journal protection, backup/restore, synchronization, session governance, human-readable manuals and optional interfaces. Planned capabilities are not claims of implementation.
-
-## License
-
-MIT; see LICENSE. Dependency-license review and independent release validation remain pending.
+Source distribution candidate: C3, version 0.1.0. Format 2 is experimental and intended for synthetic projects; no binaries are supplied. Research proposals are not implemented software features. See the validation record before use.

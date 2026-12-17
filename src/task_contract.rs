@@ -23,6 +23,12 @@ pub fn assess(root: &Path, state: &Value, context: &Value) -> Result<Value> {
     readiness::assess(root, state, context, &contract)
 }
 
+/// C3-B toolchain preflight for the fixed `cargo test --offline --locked` recipe
+/// launched through GNU `timeout`.
+pub(crate) fn fixed_recipe_toolchain(root: &Path) -> Vec<Value> {
+    readiness::probe_tools(root, &["GNU timeout", "cargo", "rustc"])
+}
+
 pub const MAX_BYTES: usize = 65_536;
 const MAX_STRING: usize = 4096;
 const MAX_ITEMS: usize = 32;

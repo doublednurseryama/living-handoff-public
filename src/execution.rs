@@ -18,6 +18,10 @@ pub(crate) struct CheckIdentity {
 pub(crate) enum Execution {
     Intent {
         check: CheckIdentity,
+        /// C3-B probe observations taken before the intent was recorded. Absent
+        /// in intents written before C3.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        toolchain: Option<Vec<ToolObservation>>,
     },
     Result {
         intent_id: String,
@@ -25,6 +29,47 @@ pub(crate) enum Execution {
         elapsed_ms: u64,
         outcome: Outcome,
     },
+    /// Operator-declared closure of a pending intent. It records why the outcome
+    /// is unknown; it never records or implies pass, fail or task completion.
+    Resolution {
+        intent_id: String,
+        reason: ResolutionReason,
+        outcome: UnknownOutcome,
+        operator_confirmed_no_active_run: bool,
+        local_execution_lock: LockObservation,
+    },
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ToolObservation {
+    pub label: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_version: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, clap::ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ResolutionReason {
+    /// The run's process or host stopped before a result was recorded.
+    Interrupted,
+    /// The operator chose not to wait for or pursue the outcome.
+    Abandoned,
+    /// The cause is not known.
+    Unknown,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum UnknownOutcome {
+    Unknown,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum LockObservation {
+    AcquiredByResolver,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
