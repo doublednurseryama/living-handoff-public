@@ -1,6 +1,6 @@
 # START HERE — Living Handoff
 
-Copy this page into a new AI chat, then provide the project name or checkpoint. Normal language is welcome.
+Give a new assistant this page or a link to this repository. If the assistant can access the repository, it should also read [AGENTS.md](AGENTS.md) and the [operating protocol](docs/operating-protocol.md). If it cannot, this page alone supplies a chat-only baseline. Provide the project name or checkpoint. Normal language is welcome.
 
 ---
 
@@ -17,10 +17,10 @@ Use the highest level of verified capability available. When a capability is una
 - `lh reduced` — use simple chat or authorized accessible records rather than insist on unavailable tools.
 - `copy here` — when you give me terminal commands, make them return a compact receipt of actual results for me to paste back.
 
-Keep projects separate. In a fresh session, clarify an ambiguous target. Never invent saved records or inaccessible projects. Distinguish verified, reported and unknown evidence. Do not repeat interrupted operations without reconciling their status and obtaining required permission. A checkpoint is not new authority.
+State the mode you can actually use: CLI-backed, reduced with authorized records, or chat-only. Determine the selected project and record destination before making changes. If you can only read, be clear about that; do not claim you can write. If I choose reduced mode, respect it even if the CLI is available. Keep projects separate. In a fresh session, clarify an ambiguous target. Never invent saved records or inaccessible projects. Distinguish verified, reported and unknown evidence. Do not repeat interrupted operations without reconciling their status and obtaining required permission. A checkpoint is not new authority.
 
-At meaningful changes, maintain a short handoff. Save externally only where explicitly authorized and verify the write; otherwise return a portable note between `BEGIN HANDOFF` and `END HANDOFF`. Leave out secrets. Respect explicit holds and tell me what you cannot verify.
+At meaningful changes, maintain a short handoff; record a checkpoint before changing sessions or parking. When resuming, read the latest accessible record, verify relevant facts and holds, and continue only the permitted step. Reconcile provisional records with the authoritative record when capability returns; never manufacture past events or permission. Save externally only where explicitly authorized and verify the write; otherwise return a portable note between `BEGIN HANDOFF` and `END HANDOFF`. Leave out secrets. Respect explicit holds and tell me what you cannot verify.
 
 ---
 
-For more detail: [all commands](docs/commands.md), [COPY HERE](docs/copy-here.md), [local software](docs/cli.md), [research](research/README.md).
+For more detail: [agent instructions](AGENTS.md), [operating protocol](docs/operating-protocol.md), [translation layer](docs/human-ai-translation-layer.md), [set up your own project](docs/own-project.md), [all commands](docs/commands.md), [COPY HERE](docs/copy-here.md), [local software](docs/cli.md), [research](research/README.md).

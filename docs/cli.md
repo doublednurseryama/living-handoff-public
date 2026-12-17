@@ -9,6 +9,8 @@ cargo build --release --locked
 
 On Windows the binary is `target/release/handoff.exe`. Use a disposable synthetic worktree for experiments, never a production journal. Installation is optional; use the chat method without it.
 
+For a complete disposable lifecycle walkthrough, see [set up your own project](own-project.md). For conversational requests and fallback mapping, see [operating protocol](operating-protocol.md). The journal does not keep a global project registry or automatically persist all decisions, authority and unknowns; supporting records are the operator's responsibility.
+
 ## Commands
 
 The global option `--project <path>` precedes the command and defaults to the current directory. Use `handoff <command> --help` for exact usage.

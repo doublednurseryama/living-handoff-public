@@ -34,3 +34,5 @@ git status --short
 After dependencies have been fetched, repeat using `--offline --locked` where supported. Record revision, platform, toolchain, exact results, and any skipped tests or prerequisites. The historical standalone CLI harness is not distributed here; do not imply it ran against this snapshot. Before distributing binaries, independently review and include applicable dependency notices for the actual target artifacts. The source project is MIT licensed.
 
 Do not use experimental research activities or owner reports as software release validation.
+
+The [fresh-agent onboarding acceptance exercise](onboarding-acceptance.md) describes the desired cross-mode workflow. It has not yet been executed against this distribution. Documentation examples and previous exploratory observations are not proof of fresh-agent interoperability.
