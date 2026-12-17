@@ -29,4 +29,4 @@ Familiarity with an account or previous LH use cannot be ruled out. A highly cap
 - [Pilot 1.0](../experiments/pilot-1.0/README.md): two fresh chats comparing a fixed task with and without a guide.
 - [Pilot 2.0](../experiments/pilot-2.0/README.md): four chats comparing handoff writing and transfer. The operator instructions use the original historical wording and are separate from participant inputs.
 
-Both pilot packages retain their original fixed inputs, keys, blank forms and checksums. They contain no participant outcomes. Informal practice conversations suggested both ordinary and guided assistants can perform well, with fidelity differences in some outputs. Account exposure and model capability are potential confounds. We have not converted those practice replies into formal comparative results.
+Both pilot packages retain their original fixed inputs, keys, blank forms and checksums. They contain no participant outcomes. [Practice observations](practice-observations.md) are recorded separately, including negative and ambiguous outcomes. They are excluded from formal trial data.
