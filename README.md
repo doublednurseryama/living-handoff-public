@@ -11,7 +11,7 @@ You can try it in an ordinary chat without installing anything.
 - [COPY HERE](docs/copy-here.md) — bring actual terminal results back into a conversation.
 - [Local software](docs/cli.md) — the Rust `handoff` executable, its commands and limitations.
 - [Early research](research/README.md) — field observations and testable questions.
-- [Try the research exercises](research/experiments.md) — fictional scenarios, no external actions required.
+- [Try the research exercises](research/experiments.md) or [the earlier transfer pilots](research/README.md#earlier-materials) — fictional scenarios, no external actions required.
 - [Validation and limitations](docs/validation.md) · [AI development transparency](AI-PROVENANCE.md) · [MIT license](LICENSE).
 
 ## What is available

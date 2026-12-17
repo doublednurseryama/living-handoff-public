@@ -1,0 +1,1 @@
+protocol,pair_id,run_id,case,condition,position,provider,model_as_shown,settings,memory,tools,date_utc,prep_seconds,first_useful_seconds,finish_seconds,input_tokens,output_tokens,extra_questions,repeated_work,repairs,repair_seconds,status,limitations

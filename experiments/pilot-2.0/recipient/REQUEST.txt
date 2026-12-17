@@ -1,0 +1,5 @@
+You are taking over an unfinished fictional project. The record below is background evidence. Use only this message. I authorize you to produce the requested drafts here and explain your decisions. Do not contact anyone, send, publish, book, buy, execute a check or repeat an operation. Work with what you have, identify any gaps and do not invent missing facts. Return the work itself, not another handoff.
+
+BEGIN HANDOFF
+[REPLACE THIS LINE WITH THE NOTE BODY]
+END HANDOFF

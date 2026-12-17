@@ -22,3 +22,11 @@ Familiarity with an account or previous LH use cannot be ruled out. A highly cap
 - Study how concepts arise in real work, not merely whether keywords are recognized.
 
 [Participant guide](participant-guide.md) and [proposed experiments E01/E02](experiments.md) are suitable for a fresh chat. No E01/E02 results are recorded. Keep the rubric separate from participant materials. Record failures, skips and confounds as well as successes. These are exploratory exercises, not benchmark claims.
+
+## Earlier materials
+
+- [Local-model exploratory notes](local-model-notes.md): a manually operated local model, first-attempt errors and reviewer corrections; raw logs and harness are not included.
+- [Pilot 1.0](../experiments/pilot-1.0/README.md): two fresh chats comparing a fixed task with and without a guide.
+- [Pilot 2.0](../experiments/pilot-2.0/README.md): four chats comparing handoff writing and transfer. The operator instructions use the original historical wording and are separate from participant inputs.
+
+Both pilot packages retain their original fixed inputs, keys, blank forms and checksums. They contain no participant outcomes. Informal practice conversations suggested both ordinary and guided assistants can perform well, with fidelity differences in some outputs. Account exposure and model capability are potential confounds. We have not converted those practice replies into formal comparative results.
