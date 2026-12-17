@@ -16,6 +16,7 @@ You can try it in an ordinary chat without installing anything.
 - [Local software](docs/cli.md) — the Rust `handoff` executable, its commands and limitations.
 - [Early research](research/README.md) — field observations and testable questions.
 - [Try the research exercises](research/experiments.md) or [the earlier transfer pilots](research/README.md#earlier-materials) — fictional scenarios, no external actions required.
+- **Show and tell:** [current project handoff](HANDOFF.md) and [latest checkpoint](CHECKPOINT.md) — actual reduced-mode continuity records from preparing this distribution, not fictional examples.
 - [Validation and limitations](docs/validation.md) · [AI development transparency](AI-PROVENANCE.md) · [MIT license](LICENSE).
 
 ## What is available
@@ -32,7 +33,7 @@ The conversational requests are not shell commands. The executable is named `han
 
 ## Make it your own
 
-Fork or clone the repository, modify the method or code, and use it independently under the [MIT license](LICENSE). No service, account relationship, private development repository or permission from the original authors is needed to use your own copy. Keep your project's live records in an authorized destination separate from the distributed example templates. Keep applicable license notices when redistributing.
+Fork or clone the repository, modify the method or code, and use it independently under the [MIT license](LICENSE). No service, account relationship, private development repository or permission from the original authors is needed to use your own copy. Keep your project's live records in an authorized destination separate from the distributed example templates. The handoff and checkpoint at this repository root describe this distribution's actual release preparation; when starting your own project, establish fresh records rather than adopting its state or permissions. Keep applicable license notices when redistributing.
 
 For a new agent with repository access, try:
 
