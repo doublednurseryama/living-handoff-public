@@ -1,48 +1,81 @@
 # Living Handoff
 
-**Continuity management for people working with AI.**
+**A way to keep working with AI without having to start over.**
 
-Living Handoff helps carry the state of a project across interruptions, sessions, models and tools: what is known, what changed, what is still unresolved, who can authorize action, and the next permitted step.
+Imagine spending several days working on a project with an AI assistant. You make decisions, solve problems, try things that fail, and decide what to do next. Then the conversation ends, the assistant changes, or you simply need to walk away. When you return, much of that working context may be difficult to recover.
 
-You can try it in an ordinary chat without installing anything.
+Living Handoff (LH) is an approach to **continuity management**. It preserves enough information about ongoing work that a person or another assistant can pick it up: the purpose, important decisions, evidence, unanswered questions, restrictions, and the next step. The aim is not to remember every conversation, but to preserve what matters.
 
-- **[START HERE](START-HERE.md)** — the short introduction to give a new assistant.
-- [Agent operating instructions](AGENTS.md) — start here if you are an agent reading this repository.
-- [Human–AI Translation Layer](docs/human-ai-translation-layer.md) — the shared meaning behind the commands.
-- [Operating protocol](docs/operating-protocol.md) — start, select, work, checkpoint, park, resume and reconcile in every mode.
-- [Set up your own project](docs/own-project.md) — fork freely, keep your own records, and try a CLI lifecycle.
-- [All LH commands](docs/commands.md) — conversational shorthand, natural language and capability fallback.
-- [COPY HERE](docs/copy-here.md) — bring actual terminal results back into a conversation.
-- [Local software](docs/cli.md) — the Rust `handoff` executable, its commands and limitations.
-- [Early research](research/README.md) — field observations and testable questions.
-- [Try the research exercises](research/experiments.md) or [the earlier transfer pilots](research/README.md#earlier-materials) — fictional scenarios, no external actions required.
-- **Show and tell:** [current project handoff](HANDOFF.md) and [latest checkpoint](CHECKPOINT.md) — actual reduced-mode continuity records from preparing this distribution, not fictional examples.
-- [Validation and limitations](docs/validation.md) · [AI development transparency](AI-PROVENANCE.md) · [MIT license](LICENSE).
+It began as a practical solution to repeated interruptions in AI-assisted work. It has grown into an open-source software project and an exploration of how people and AI systems communicate and collaborate.
 
-## What is available
+## Start here — no software required
 
-| Level | What you can use |
+**[START HERE](START-HERE.md)** is a short instruction sheet you can give to an AI assistant. You can try Living Handoff in a regular chat, even if you have never used GitHub or a command line.
+
+1. Copy the START HERE instructions into a chat, or give an assistant that can read GitHub the link.
+2. Work on a small project as you normally would.
+3. Ask for an `lh checkpoint` when you want to stop.
+4. Give that checkpoint and START HERE to another assistant, then say `lh resume`.
+
+Look at whether the new assistant understands the project, retains its decisions and limitations, and knows what it may do next. You may still need to supply missing information. This is not automatic memory.
+
+[Try a guided example](docs/own-project.md#chat-only) · [See the complete command list](docs/commands.md)
+
+## What does a handoff look like?
+
+Suppose you are organizing a small lecture:
+
+- **Decision:** The lecture moved to Room B at 2 p.m.
+- **Evidence:** The organizer confirmed the room change.
+- **Unknown:** An equipment check was interrupted; no result was received.
+- **Authority:** The organizer must approve sending the notice or repeating the check.
+- **Next step:** Draft the notice, then establish the status of the original check.
+
+A new assistant can use this brief record without reading the entire previous conversation. It should not turn the unknown check into a successful result or send the notice without permission.
+
+The project itself uses this practice: [current handoff](HANDOFF.md) and [latest checkpoint](CHECKPOINT.md) show how this repository is being prepared and maintained.
+
+## The idea behind it
+
+Living Handoff uses a shared vocabulary for communicating intent, evidence and next steps. We call this emerging concept the [**Human–AI Translation Layer**](docs/human-ai-translation-layer.md). It is an approach to shared understanding, not a claim to have built a universal translator or a new AI model. Ordinary language is equally welcome.
+
+The method adapts to the tools actually available.
+
+| How you work | What Living Handoff can use |
 | --- | --- |
-| Chat only | A portable instruction sheet, project selection, checkpoints, explicit unknowns and next steps. |
-| Reduced | The same method using authorized accessible documents or Git, when the canonical journal is unavailable. |
-| Local software | Git-linked SQLite journal, lifecycle notes, structural audit, task-contract projections, readiness checks and limited approved execution in synthetic format-2 journals. |
+| Ordinary chat | A short note that you carry to the next conversation. |
+| Shared files or Git (reduced mode) | Accessible, authorized records that people and assistants can read and update. |
+| Local command-line software | A Git-linked SQLite journal and tools for recording, inspecting and transferring project state. |
 
-Use the highest level of verified capability available. When a capability is unavailable, continue with the simplest sufficient method, preserve limitations and reconcile when possible. Never substitute an assumption for verification or permission.
+Use the highest level of verified capability available. When a capability is unavailable, use the simplest sufficient method, preserve its limitations, and reconcile later when possible. Never substitute an assumption for verification or permission.
 
-The conversational requests are not shell commands. The executable is named `handoff`. Neither a prompt nor the software creates universal memory, cross-provider synchronization or authorization. No installation is necessary to use the method.
+## For researchers and curious readers
 
-## Make it your own
+This is an exploratory, independently usable project, with several questions open to investigation:
 
-Fork or clone the repository, modify the method or code, and use it independently under the [MIT license](LICENSE). No service, account relationship, private development repository or permission from the original authors is needed to use your own copy. Keep your project's live records in an authorized destination separate from the distributed example templates. The handoff and checkpoint at this repository root describe this distribution's actual release preparation; when starting your own project, establish fresh records rather than adopting its state or permissions. Keep applicable license notices when redistributing.
+- What information must survive an interruption for work to continue accurately?
+- Can shared language help people and different AI models interpret intent and authority?
+- How do concise handoffs compare with ordinary instructions, especially when tools, models or accounts change?
+- Can smaller local AI models make effective use of this approach?
 
-For a new agent with repository access, try:
+[Read the research overview](research/README.md), [practice observations](research/practice-observations.md), [local-model notes](research/local-model-notes.md), and [proposed exercises](research/experiments.md). The two earlier pilot packages are available with fictional inputs, scoring guidance and blank report forms.
 
-> Read START-HERE.md and AGENTS.md in this repository. Use Living Handoff for this project and follow the operating protocol at the highest verified capability available. Ask me for the project or checkpoint if it is not accessible.
+The early observations include successes, failures, uncertainty and negative comparative results. Reported improvements in workflow are the owner's experience, not measured productivity gains. The research does not establish superiority over ordinary conversation, automatic memory, or general reliability across AI models. Independent replication and stronger comparisons remain welcome.
 
-For an agent without access, paste [START HERE](START-HERE.md) and your checkpoint into the chat. For a complete mode-specific procedure, provide the [operating protocol](docs/operating-protocol.md) as needed. Instructions do not grant tools, access or authority. The [onboarding acceptance exercise](docs/onboarding-acceptance.md) is a proposed way to test whether this works with a new agent, not an established result.
+## For people who want to use, build or extend it
 
-## Intended audience
+- [Agent instructions](AGENTS.md) and [operating protocol](docs/operating-protocol.md) — practical directions for a new assistant.
+- [Set up your own project](docs/own-project.md) — chat-only, reduced and optional local software.
+- [COPY HERE](docs/copy-here.md) — a convention for returning actual terminal results to an assistant.
+- [Local software and CLI reference](docs/cli.md) — technical details for developers.
+- [Validation and limitations](docs/validation.md) — what was tested, on which source, and what remains unverified.
 
-People who use AI for ongoing work and researchers interested in continuity, communication, interruptions, authority and the portability of project state. This is an early-stage project, not a claim that the technique outperforms every capable assistant.
+The software here is **C3 (version 0.1.0)**, already validated and integrated in development. All 19 distributed source, manifest, license and test files match that integrated source. An independent build of this exact public distribution remains to be recorded. C4 is still in review and is not included. This is experimental software, not a production release. See [validation](docs/validation.md) for details.
 
-Source distribution candidate: C3, version 0.1.0. Format 2 is experimental and intended for synthetic projects; no binaries are supplied. Research proposals are not implemented software features. See the validation record before use.
+## About this project
+
+Living Handoff is directed by a human project owner and developed with AI assistance. [AI development provenance](AI-PROVENANCE.md) explains what is known about those contributions and their limitations.
+
+The [MIT license](LICENSE) allows you to fork, modify and redistribute the project while retaining the applicable license notice. You are welcome to take the ideas, test them, disagree with them, or develop your own approach. There is no required proprietary service or dependency on the original private development repository.
+
+**The goal is simple: make it easier to walk away from work, and easier to come back.**

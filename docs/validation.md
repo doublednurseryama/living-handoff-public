@@ -1,5 +1,7 @@
 # Validation and limitations
 
+The public repository is now a human-readable distribution of C3. Development C3 was integrated and owner-approved at `3c8433633944e5bbf720f1d3ea552e2c5534bd8d`; its merged tree matched the tested candidate. The development main CI recorded 77/77 online and offline. On December 17, 2026, all 19 public source, manifest, license and test file blob IDs were independently compared to that integrated revision and matched. This is a source-equivalence check, not a new execution of the regression suite. C4 remains a separate development review candidate and is not shipped here.
+
 ## Prior integrated C3 evidence
 
 The source snapshot is drawn from the integrated C3 development revision. Earlier recorded review evidence includes:
@@ -18,9 +20,9 @@ The chain checks stored history consistency, not authenticity. Legacy unchained 
 
 ## Distribution verification
 
-The distribution is a source-only candidate. No C4 changes, internal development history, private operational data, binaries, dependency sources or active journal are included in the candidate tree. Prior validation does not replace independent build and test of this exact distribution.
+The distribution is a source-only public preview of the integrated C3 milestone. No C4 changes, internal development history, private operational data, binaries, dependency sources or active journal are included in the candidate tree. Prior validation does not replace independent build and test of this exact distribution.
 
-From a clean checkout, run:
+For independent validation of this exact public distribution, use a clean checkout and run:
 
 ```sh
 cargo fmt --all -- --check

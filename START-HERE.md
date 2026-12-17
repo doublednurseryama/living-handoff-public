@@ -1,6 +1,8 @@
 # START HERE — Living Handoff
 
-Give a new assistant this page or a link to this repository. If the assistant can access the repository, it should also read [AGENTS.md](AGENTS.md) and the [operating protocol](docs/operating-protocol.md). If it cannot, this page alone supplies a chat-only baseline. Provide the project name or checkpoint. Normal language is welcome.
+You do not need to install anything or know how to program. Living Handoff helps an assistant keep a short working record, so you can stop, switch assistants, or return to the project later.
+
+Copy the instructions between the horizontal lines into a new chat, or give an assistant that can read GitHub a link to this entire page. If the assistant can access the repository, it should also read [AGENTS.md](AGENTS.md) and the [operating protocol](docs/operating-protocol.md). If it cannot, this page alone supplies a chat-only baseline. Provide the project name or checkpoint. Normal language is welcome. Try a non-sensitive example first. If you return to a different chat, take the saved handoff with you.
 
 ---
 

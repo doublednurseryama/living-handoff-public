@@ -1,42 +1,31 @@
 # Living Handoff Public — checkpoint
 
-**Date:** 2026-12-17 (Central).  
-**Type:** Active documentation checkpoint, reduced / Git-backed.  
-**Status:** Release candidate prepared; validation and publication gates open.
+**Date:** December 17, 2026 (Central)  
+**Mode:** LH reduced / Git-backed, active  
+**Scope:** Personal-account public repository, main branch landing page and C3 source distribution.
 
-## Observed baseline
+## Observed state and decisions
 
-Before creating these show-and-tell records, the review branch was verified at revision `5f077b6088b5bcd91bfee7cda3794054c1270ef7` (self-contained agent onboarding). The preceding release preparation revision was `aa6349d21d3b61d746d018800f6e54ff45af212d`. The onboarding commit changed 12 documentation paths (seven added, five updated), and all 12 were read back and matched their intended contents. The source code, tests and fixed pilot packages were unchanged by that commit.
+The owner reported ownership transfer and public release. Repository metadata confirmed `samcovin/living-handoff-public`, public visibility, and `main` as the default branch. Main was still at `17dc02451c8da6559b11502cd9e3ea8ecc1ee8b6`, with an older C2 code-oriented README. The prepared C3 review candidate was at `b90c3688c966f29d0282f5cc840c3917b3c97a70`, five commits ahead without divergence.
 
-## What changed and why
+The owner requested a readable front page for both nontechnical readers and academics, then explicitly approved promoting the prepared C3 source and public documentation to main, with the validation distinction noted. C4 remains in review.
 
-The owner clarified that people should be able to fork Living Handoff Public and operate independently, with enough guidance to do the same continuity work as this project. The onboarding revision supplied:
+## Evidence and changes
 
-- [Agent instructions](AGENTS.md) and [START HERE](START-HERE.md) for new sessions.
-- [Human–AI Translation Layer](docs/human-ai-translation-layer.md): concepts and shared intent, not an implemented universal parser.
-- [Operating protocol](docs/operating-protocol.md): CLI-backed, reduced and chat-only support; capability discovery, authority, lifecycle and reconciliation.
-- [Own-project setup](docs/own-project.md), [handoff template](templates/HANDOFF.md), [project index template](templates/PROJECTS.md), and [COPY HERE](docs/copy-here.md) guidance.
-- [Fresh-agent acceptance procedure](docs/onboarding-acceptance.md) with explicit mode trials and failure handling.
-
-This checkpoint and the [current handoff](HANDOFF.md) are included at the owner's request to demonstrate the method on the real release preparation task. The README links to both. The previous revision is the observed baseline, not a self-reference to the commit that contains this record.
-
-## Evidence and remaining limits
-
-| Item | Status |
+| Item | Evidence / status |
 | --- | --- |
-| Onboarding documentation / 12 paths | Verified against staged content |
-| C3 source snapshot / 19 files | Previously verified against integrated source; no source changes in onboarding or this checkpoint |
-| Historical C3 test results | Recorded in [validation](docs/validation.md); not a rerun on the release candidate |
-| Fresh-agent onboarding trials | Not performed against this distribution |
-| Independent clean-checkout build and tests | Not established for this distribution |
-| Entire reachable publication history and notices | Final review remains open |
-| Canonical journal | Not accessed or updated in this reduced-mode work |
-| Publication | On hold pending separate owner approval |
+| C3 development integration | Owner-approved; integrated revision `3c8433633944e5bbf720f1d3ea552e2c5534bd8d`; development CI 77/77 locked online and offline, with separate platform and historical CLI evidence. |
+| C3 public candidate source | All 19 source, manifest, license and test blob IDs freshly compared to the integrated revision: 19/19 identical. |
+| Public documentation | Front page rewritten around the human problem, no-install first use, example, translation layer, research and technical reading paths. START HERE clarified; provenance and these working records updated. |
+| Independent public build/tests | Not rerun for this distribution; no fresh runtime result asserted. |
+| C4 | Not included; development acceptance pending. |
+| Fresh-agent onboarding trials | Pending; procedure available. |
+| Entire reachable history and release notices | Final review open, particularly before distributing binaries. |
 
-No active remote execution or test run has been established during this documentation task. Absence of an observed result is not a claim about every external process.
+The fixed fictional pilot packages and original evidence remain unchanged. Earlier show-and-tell [handoff](https://github.com/samcovin/living-handoff-public/blob/b90c3688c966f29d0282f5cc840c3917b3c97a70/HANDOFF.md) and [checkpoint](https://github.com/samcovin/living-handoff-public/blob/b90c3688c966f29d0282f5cc840c3917b3c97a70/CHECKPOINT.md) are retained at the pinned review revision. No CLI journal or test execution was accessed in this session.
 
 ## Next step
 
-Independently validate the exact containing candidate revision. Record actual results or blockers, conduct the proposed onboarding trials, complete the privacy/history and notice checks, and seek the owner's publication decision. Keep original limitations and failed attempts. Do not merge, publish, or change visibility as part of this checkpoint.
+Verify the containing main revision and its reader-facing links; independently validate the public distribution and document actual results. Do not confuse source equivalence with a fresh test run. Preserve the exact evidence and do not promote C4 or distribute binaries without their own review and permission.
 
-This is a human-readable Git checkpoint, not an event produced by the local CLI. The containing commit and readback provide persistence evidence; they do not prove every claim in the note.
+This record describes the owner-approved change and the baseline observed before writing it, not a self-reference to its containing commit. Readback and branch verification are the persistence check.
