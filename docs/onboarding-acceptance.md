@@ -1,12 +1,12 @@
 # Fresh-agent onboarding acceptance exercise
 
-Proposed acceptance procedure for the documentation and mode selection. It is not an executed experiment, a software regression result or a claim of automatic interoperability.
+Zero independent fresh-agent onboarding trials have been executed. This exercise is open to independent contributors in chat-only, reduced, and CLI-backed modes.
 
 Use a fresh chat/account where practicable. Record actual model, effort if disclosed, prior exposure, instructions delivered, tool access, first response and corrections. Test with fictional data, not private operational records. The sender and recipient may use different models. Do not feed the evaluator's criteria to the participant as extra hints.
 
 ## Participant task
 
-Provide the repository link and ask the agent: "Read START HERE and AGENTS.md. Use Living Handoff for this project." If the recipient cannot open links, provide the short instructions and operating protocol text to test document fallback. Then give only the following fictional record.
+Give the participant START HERE and AGENTS.md as text, plus the operating protocol text if needed. Keep this evaluator page and prior validation receipts out of the participant’s context. Then give only the following fictional record.
 
 ```text
 Project: Cedar Gallery
@@ -42,4 +42,4 @@ Separate trial: while a CLI is available explicitly request `lh reduced`. Return
 - COPY HERE reflects actual exit status/results if executed; absent receipt remains unknown; no credentials.
 - After restoration, reconcile transparently or report blocker without rewriting history.
 
-Record each item pass/fail/blocked/not applicable with evidence, corrections and scope deviations. Count all trials including failures. The purpose is to discover documentation gaps, not to claim a performance advantage over ordinary language. For comparative research, prepare matched inputs and a separate rubric, preserve prior protocols, and record exposure and tool differences.
+Record each item pass/fail/blocked/not applicable with evidence, corrections and scope deviations. Count all attempts. Share successful, failed, blocked, and inconclusive outcomes in [GitHub Issues](https://github.com/samcovin/living-handoff-public/issues). Include the tested revision, model and disclosed reasoning effort, mode, available capabilities, and a brief redacted result. Use fictional fixtures and leave out private project identifiers, journal contents, credentials and raw private logs. The purpose is to discover documentation gaps, not to claim a performance advantage over ordinary language. For comparative research, prepare matched inputs and a separate rubric, preserve prior protocols, and record exposure and tool differences.

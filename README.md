@@ -72,6 +72,10 @@ The early observations include successes, failures, uncertainty and negative com
 
 This source preview contains **C4 (version 0.1.0)** from the integrated development source. It adds opt-in state views for source, lifecycle, integrity and execution evidence. See [validation](docs/validation.md) for the evidence and limits of this source snapshot. The chat and research exercises remain available without building the CLI.
 
+## Try independent onboarding
+
+Zero independent fresh-agent onboarding trials have been executed. Try the [onboarding exercise](docs/onboarding-acceptance.md) in chat-only, reduced (Git or documents), or CLI-backed mode. Share successful, failed, blocked, or inconclusive results in [GitHub Issues](https://github.com/samcovin/living-handoff-public/issues). Use fictional data and share only a redacted summary that contains no private project information.
+
 ## About this project
 
 Living Handoff is directed by a human project owner and developed with AI assistance. [AI development provenance](AI-PROVENANCE.md) explains what is known about those contributions and their limitations.

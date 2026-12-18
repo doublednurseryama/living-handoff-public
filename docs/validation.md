@@ -22,7 +22,7 @@ git diff --check
 git status --short
 ```
 
-Use the built executable for CLI help and the [disposable walkthrough](own-project.md#disposable-lifecycle-walkthrough). Record the exact public candidate revision, toolchain, test results and platform exclusions separately from development receipts. The [fresh-agent exercise](onboarding-acceptance.md) requires a fresh participant before any onboarding result can be claimed.
+Use the built executable for CLI help and the [disposable walkthrough](own-project.md#disposable-lifecycle-walkthrough). Record the exact public candidate revision, toolchain, test results and platform exclusions separately from development receipts. Zero independent fresh-agent onboarding trials have been executed. Onboarding is deferred for this source preview. Independent contributors can use the [onboarding exercise](onboarding-acceptance.md) in chat-only, reduced, and CLI-backed modes and report redacted results in [GitHub Issues](https://github.com/samcovin/living-handoff-public/issues). Successful, failed, blocked, and inconclusive trials are welcome.
 
 The journal chain checks stored history consistency. Authentication and detection of tail changes require other evidence. Earlier unchained history is outside the chain's coverage. A pending intent can be explicitly resolved as unknown, subject to operator confirmation. Use trusted local paths and known writers. See [CLI limits](cli.md#what-the-journal-does-and-does-not-do).
 
