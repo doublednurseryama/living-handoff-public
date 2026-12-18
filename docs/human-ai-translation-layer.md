@@ -28,4 +28,6 @@ The assistant should also translate technical results back into human-readable s
 
 The concept came from practical experience with shorthand and cross-agent transfer, including misunderstandings. Shared meaning may depend on account familiarity, context, model capability and task difficulty. A checkpoint may convey task state while failing to convey the ongoing working method. No controlled study establishes general benefit, token savings, universal recognition or automatic implementation of this concept. Test native understanding and guided interpretation with comparable information, fresh agents wherever possible, and ordinary-language controls. See [early research](../research/README.md) for evidence and planned experiments.
 
+The [portable project transfer proposal](../research/portable-transfer.md) explores how everyday notions of packaging, sending and receipt can express project portability across tool environments. `lh transfer` and `lh transfer generate package` are experimental, untested conversational candidates, not implemented CLI features.
+
 Anyone may adapt the vocabulary or workflow in a fork. Document local meanings and preserve the distinction between what is proposed, actually implemented and demonstrated.

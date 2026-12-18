@@ -39,7 +39,7 @@ The project itself uses this practice: [current handoff](HANDOFF.md) and [latest
 
 Living Handoff uses a shared vocabulary for communicating intent, evidence and next steps. We call this emerging concept the [**Human–AI Translation Layer**](docs/human-ai-translation-layer.md). It is an approach to shared understanding, not a claim to have built a universal translator or a new AI model. Ordinary language is equally welcome.
 
-The method adapts to the tools actually available.
+The method adapts to the tools actually available. A related **experimental, untested** proposal is [portable project transfer](research/portable-transfer.md): carry actual authorized project documents, code and assets along with the handoff, even when a repository or CLI is unavailable.
 
 | How you work | What Living Handoff can use |
 | --- | --- |

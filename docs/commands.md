@@ -28,6 +28,8 @@ These are research candidates, not established commands or CLI features.
 | `lh changes [since date]` | Summarize documented changes over a stated interval. |
 | `lh reconcile` | Compare provisional and authoritative records; report conflicts and obtain permission for changes. |
 | `lh handoff` | Prepare a transfer packet suitable for another person/agent. |
+| `lh transfer <scope> <subject> to <destination>` | Transport an authorized project, document, package or selected combination; establish receipt. Experimental / untested. |
+| `lh transfer generate package [project]` | Prepare a portable project package of actual available parts plus continuity records; does not send it. Experimental / untested. See [portable transfer](../research/portable-transfer.md). |
 | `lh verify` | Check a specified claim against available evidence. |
 | `lh decisions` | List recorded decisions, reasons and authority. |
 | `lh help` | Explain available commands and capabilities. |

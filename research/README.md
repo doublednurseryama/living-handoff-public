@@ -20,6 +20,7 @@ Familiarity with an account or previous LH use cannot be ruled out. A highly cap
 - Explore natural language commands, symbolic editing and accessible evidence receipts. Distinguish personal preferences from general conventions.
 - Measure setup and context costs, correction counts, operator round trips and accuracy, rather than assuming savings.
 - Study how concepts arise in real work, not merely whether keywords are recognized.
+- [Portable project transfer](portable-transfer.md) — experimental, untested proposal for carrying actual authorized project parts and context across platforms, including without a repository or CLI.
 
 [Participant guide](participant-guide.md) and [proposed experiments E01/E02](experiments.md) are suitable for a fresh chat. No E01/E02 results are recorded. Keep the rubric separate from participant materials. Record failures, skips and confounds as well as successes. These are exploratory exercises, not benchmark claims.
 

@@ -10,7 +10,7 @@ BEGIN HANDOFF
 
 **Mode:** Reduced / Git-backed documentation. Repository connector has verified read/write capability; no local CLI journal access or independent runtime test in this session.
 
-**State:** The owner transferred ownership and made the repository public. Repository metadata confirmed personal ownership, public visibility and the default branch main. The owner authorized making the prepared C3 source and all public documentation the main distribution, with its validation distinction preserved. The main landing page should explain the method before the software and link directly to START HERE.
+**State:** The owner transferred ownership and made the repository public. Repository metadata confirmed personal ownership, public visibility and the default branch main. The owner authorized making the prepared C3 source and all public documentation the main distribution, with its validation distinction preserved. The main landing page was updated and read back at `b1b5d81383341578a967d8368aafeeea2c382640`; the C3 source and public documentation are on main. The owner separately approved [portable project transfer](research/portable-transfer.md) as an experimental, untested proposal addressing platform portability, with `lh transfer` and `lh transfer generate package`. No implementation or experiment was performed.
 
 **Decisions:** Retain normal-language use, optional CLI, reduced mode, COPY HERE, the translation-layer concept, research limitations, actual continuity records and MIT licensing. C3 source is integrated and validated in development; C4 stays in review and is excluded. Do not imply that the public-distribution test suite has been rerun.
 
@@ -18,7 +18,7 @@ BEGIN HANDOFF
 
 **Open items:** Independent clean-checkout build/tests of this exact distribution; fresh-agent acceptance across modes; final repository-history and release-notice review before any binary distribution. The owner authorized this C3 source and documentation promotion, not C4, further code changes, binary release, or changes to repository visibility.
 
-**Next permitted step:** Confirm the main branch points to the intended source/documentation revision, then independently validate the public checkout and record actual outcomes. Conduct fresh-agent trials as capability permits; preserve failures and confounds.
+**Next permitted step:** Independently validate the public checkout and record actual outcomes. Conduct fresh-agent trials as capability permits; preserve failures and confounds. Portable-transfer practical evaluation is proposed future work, not a release gate or a tested feature.
 
 END HANDOFF
 
