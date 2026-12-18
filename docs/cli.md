@@ -1,4 +1,4 @@
-# Local software — C3
+# Local software — C4 source preview
 
 The executable is `handoff`, distinct from the conversational `lh` requests. Use a trusted local Git worktree with at least one commit. Build from source with a compatible installed Rust toolchain, Cargo and the platform C build tools needed for bundled SQLite. Git is required. On Linux, the fixed execution checks also require GNU timeout and a working compatible Cargo environment.
 
@@ -33,6 +33,24 @@ The global option `--project <path>` precedes the command and defaults to the cu
 | `resolve-intent --intent-id <id> --reason <interrupted\|abandoned\|unknown> --note <note> --confirm-no-active-run --approve` | Explicitly close a pending intent as outcome unknown; not a rerun or completed task. |
 
 Selection options: `--task-contract <path>` and `--contract-commit <commit>` together; optional `--expected-project-id <id>`. Contract selection and approval are distinct. A supplied ID is not proof of ownership. See the [fictional fixture](../tests/fixtures/task-contract-v1.json) and CLI help. Do not use the execution or resolution commands merely as examples to paste into a live project.
+
+## Opt-in state v1
+
+Bare `status` and `status --legacy` produce lifecycle JSON. They can omit a pending execution. For a current-state decision, select one of these views.
+
+| Command | Output |
+| --- | --- |
+| `status --brief` | Source, lifecycle, ordered blockers, pending intent ID and next action. |
+| `status --verbose` | Brief facts plus source anchor, integrity and recovery context. |
+| `status --json` | One state v1 object. A valid observation may report blockers and exit successfully. |
+| `packet --state-version 1` | Legacy packet plus `project_state`. |
+| `readiness --state-version 1` | Legacy readiness plus `project_state` for the explicitly selected contract. |
+| `docs --state-version 1` | Markdown with a state v1 section. Use identical options with `--check`. |
+| `verify --state-version 1` | State v1 JSON. Exits 1 and reports blockers or unstable source when continuation is blocked. |
+
+Use `project_state` for state v1 decisions in versioned packet and readiness. Contract-bound readiness requires both selection options. Packet and docs also need `--readiness` to include that assessment. Only state version 1 is supported. Journal format and state version are separate.
+
+The global blockers are `REVISION_CHANGED`, `DIRTY_WORKTREE`, `PROJECT_PARKED`, `NO_NEXT_ACTION` and `EXECUTION_PENDING` in that order when present. A pending intent retains its exact ID and unknown outcome. Format 1 does not track execution intents. A stable recorded result can apply to the observed revision even when it failed. Dirty, invalidated, unstable or resolved-unknown evidence has unknown applicability. Raw outcomes remain available. Matching source endpoints establish point-in-time equality. Authority remains unknown. Keep state, packet and rendered journal documentation private.
 
 ## What the journal does and does not do
 

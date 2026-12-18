@@ -43,16 +43,19 @@ The example below is POSIX shell, run from the distribution root after building.
   "$binary" --project "$root" checkpoint "Draft prepared; not sent; owner approval required" "Review draft"
   "$binary" --project "$root" audit
   "$binary" --project "$root" verify
+  "$binary" --project "$root" status --json
+  "$binary" --project "$root" verify --state-version 1
+  "$binary" --project "$root" docs --state-version 1
   "$binary" --project "$root" packet
   "$binary" --project "$root" park
-  "$binary" --project "$root" packet
+  "$binary" --project "$root" packet --state-version 1
   "$binary" --project "$root" resume
-  "$binary" --project "$root" packet
+  "$binary" --project "$root" packet --state-version 1
   printf 'Synthetic project retained at %s\n' "$root"
 )
 ```
 
-The commands should record lifecycle state, not carry out the fictional drafting or sending task. The written notes are example assertions, not a verified real-world draft. Inspect packets: parked state should be visible, and resumed state should retain the next action. These are expected observations; not a claim that this exact walkthrough ran on this distribution.
+The commands should record lifecycle state, not carry out the fictional drafting or sending task. The written notes are example assertions, not a verified real-world draft. Inspect the versioned views. `project_state` should show the parked blocker, then retain the next action after resume. The bare packet keeps its legacy shape. Format 1 reports execution as untracked, and the exercise grants no authority to send anything.
 
 For your own worktree, verify the correct root and existing journal first. Ensure the local journal is excluded from Git without inadvertently modifying an unapproved project. Have an existing commit. Use the operating protocol to select the appropriate lifecycle command; do not copy the initialization step over an existing journal. Maintain supporting decisions and evidence in an authorized location, and use packet/docs to carry state forward. Format 2 and task execution are experimental and for synthetic projects; do not treat the journal as a production security boundary.
 

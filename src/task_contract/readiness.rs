@@ -1,6 +1,6 @@
 //! C1 observations only. No task execution, permission grants or evidence writes.
-use super::{Contract, Output, MAX_CHAIN_BYTES};
-use crate::Result;
+use super::{Output, SelectedContract, MAX_CHAIN_BYTES};
+use crate::{execution::Outcome, state, Conclusion, ExecutionEvidence, Result, Revision};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -284,14 +284,19 @@ fn file_finding(id: &str, observation: &Inspection) -> Value {
 // Format 1 evidence is never task-associated. Format 2 cites only the latest
 // result whose intent names this contract's identity and single declared check,
 // and only at the observed revision. It never establishes task completion.
-fn required_tests(state: &Value, context: &Value, c: &Contract) -> Value {
-    let Some(records) = state.get("execution_evidence").and_then(Value::as_array) else {
+fn required_tests(
+    execution: state::ExecutionState<'_>,
+    recent: &[ExecutionEvidence],
+    selected: &SelectedContract<'_>,
+) -> Value {
+    if execution == state::ExecutionState::Untracked {
         return finding(
             "required_tests",
             "unknown",
             "schema-1 evidence is not task-associated; C1 does not execute or promote checks",
         );
-    };
+    }
+    let c = &selected.specification;
     let [check] = c.checks.as_slice() else {
         return finding(
             "required_tests",
@@ -299,54 +304,38 @@ fn required_tests(state: &Value, context: &Value, c: &Contract) -> Value {
             "only a single declared check can be associated with format-2 evidence",
         );
     };
-    let same = |e: &&Value| {
-        [
-            "project_id",
-            "task_id",
-            "blob_id",
-            "document_path",
-            "selected_commit",
-        ]
-        .iter()
-        .all(|k| e["check"][k] == context[k])
-            && e["check"]["check_id"] == check.id.as_str()
-    };
-    let Some(latest) = records.iter().find(same) else {
+    let Some(latest) = recent.iter().find(|e| {
+        e.check.project_id == c.project_id
+            && e.check.task_id == c.task_id
+            && e.check.blob_id == selected.oid
+            && e.check.document_path == selected.document
+            && e.check.selected_commit == selected.commit
+            && e.check.check_id == check.id
+    }) else {
         return finding(
             "required_tests",
             "unknown",
             "no task-associated format-2 result for the selected check in recent evidence",
         );
     };
-    let mut result = if latest["matches_observed_revision"] != true {
-        finding(
-            "required_tests",
+    let (status, reason) = if !latest.current {
+        (
             "unknown",
             "latest task-associated result was observed at a different or dirty revision",
         )
-    } else if latest["state"] != "result" {
-        finding(
-            "required_tests",
-            "unknown",
-            "latest task-associated execution has no recorded outcome",
-        )
-    } else if latest["outcome"]["status"] == "exited"
-        && latest["outcome"]["code"] == check.expected_exit
-        && latest["source_unchanged"] == true
-    {
-        finding(
-            "required_tests",
-            "satisfied",
-            "latest task-associated format-2 result matched the expected exit at the observed revision; task completion not established",
-        )
     } else {
-        finding(
-            "required_tests",
-            "blocked",
-            "latest task-associated format-2 result did not match the expected exit or source changed",
-        )
+        match &latest.conclusion {
+            Conclusion::Pending | Conclusion::ResolvedUnknown { .. } =>
+                ("unknown", "latest task-associated execution has no recorded outcome"),
+            Conclusion::Result { outcome: Outcome::Exited { code }, source_unchanged: true, .. }
+                if *code == check.expected_exit =>
+                ("satisfied", "latest task-associated format-2 result matched the expected exit at the observed revision; task completion not established"),
+            Conclusion::Result { .. } =>
+                ("blocked", "latest task-associated format-2 result did not match the expected exit or source changed"),
+        }
     };
-    result["evidence_intent_id"] = latest["intent_id"].clone();
+    let mut result = finding("required_tests", status, reason);
+    result["evidence_intent_id"] = json!(latest.id);
     result
 }
 
@@ -359,7 +348,90 @@ pub(super) fn probe_tools(root: &Path, labels: &[&str]) -> Vec<Value> {
         .collect()
 }
 
-pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) -> Result<Value> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExecutionReadiness {
+    BlockedByPrerequisites,
+    BlockedByCore,
+    Unknown,
+}
+
+impl ExecutionReadiness {
+    fn from_observations(prerequisites: &str, core: &state::State<'_>) -> Self {
+        if prerequisites == "blocked" {
+            Self::BlockedByPrerequisites
+        } else if !core.allows_basic_verification() {
+            Self::BlockedByCore
+        } else {
+            Self::Unknown
+        }
+    }
+
+    fn legacy_status(self) -> &'static str {
+        match self {
+            Self::BlockedByPrerequisites => "blocked",
+            Self::BlockedByCore | Self::Unknown => "unknown",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Authorization {
+    Unknown,
+}
+
+pub(crate) struct Assessment {
+    pub(crate) execution: ExecutionReadiness,
+    pub(crate) authorization: Authorization,
+    pub(crate) after: Revision,
+    legacy: Value,
+}
+
+impl Assessment {
+    pub(crate) fn current_execution_status(&self) -> &'static str {
+        match self.execution {
+            ExecutionReadiness::BlockedByCore | ExecutionReadiness::BlockedByPrerequisites => {
+                "blocked"
+            }
+            ExecutionReadiness::Unknown => "unknown",
+        }
+    }
+
+    pub(crate) fn current_task(&self, unstable: bool) -> Value {
+        let completion = if unstable {
+            json!({"status": "unknown", "reason": "source endpoints changed", "task_completion": "not_established"})
+        } else {
+            self.legacy["completion_evidence"].clone()
+        };
+        json!({
+            "execution_prerequisites": self.legacy["execution_prerequisites"],
+            "execution_readiness": self.current_execution_status(),
+            "authorization": "unknown",
+            "completion_evidence": completion,
+        })
+    }
+
+    pub(crate) fn legacy(mut self) -> Value {
+        self.legacy["execution_readiness"] = json!({
+            "status": self.execution.legacy_status(),
+            "reason": "prerequisites do not establish actual authorization or successful execution",
+        });
+        self.legacy["authorization"] = json!({
+            "status": match self.authorization { Authorization::Unknown => "unknown" },
+            "reason": "external authorization not authenticated or granted; specification requests are inert",
+        });
+        self.legacy["source_after"] = json!(self.after);
+        self.legacy
+    }
+}
+
+pub(super) fn assess(
+    root: &Path,
+    observed: &Revision,
+    core: &state::State<'_>,
+    recent: &[ExecutionEvidence],
+    selected: &SelectedContract<'_>,
+) -> Result<Assessment> {
+    let c = &selected.specification;
     let mut execution = vec![finding(
         "contract",
         "satisfied",
@@ -383,38 +455,32 @@ pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) 
         },
         "C1 assesses one existing fixed check; other shapes are not supported",
     ));
-    execution.push(condition(
-        "observed_source_clean",
-        state["observed_revision"]["dirty"].as_bool().map(|v| !v),
-        "observed source must be clean",
-    ));
-    execution.push(condition(
-        "checkpoint_clean",
-        state["source_checkpoint"]["revision"]["dirty"]
-            .as_bool()
-            .map(|v| !v),
-        "dirty checkpoint remains blocked until explicit clean checkpoint",
-    ));
-    execution.push(condition(
-        "source_reconciled",
-        Some(
-            state["source_checkpoint"]["revision"]["commit"]
-                == state["observed_revision"]["commit"],
+    let facts = &core.facts;
+    for (id, met, reason) in [
+        (
+            "observed_source_clean",
+            facts.observed_clean,
+            "observed source must be clean",
         ),
-        "observed revision must match source reconciliation checkpoint",
-    ));
-    execution.push(condition(
-        "active",
-        state["checkpoint"]["kind"].as_str().map(|v| v != "park"),
-        "parked projects cannot execute",
-    ));
-    execution.push(condition(
-        "next_action",
-        state["checkpoint"]["next"]
-            .as_str()
-            .map(|v| !v.trim().is_empty()),
-        "recorded next action is advisory, never permission",
-    ));
+        (
+            "checkpoint_clean",
+            facts.anchor_clean,
+            "dirty checkpoint remains blocked until explicit clean checkpoint",
+        ),
+        (
+            "source_reconciled",
+            facts.reconciled,
+            "observed revision must match source reconciliation checkpoint",
+        ),
+        ("active", facts.active, "parked projects cannot execute"),
+        (
+            "next_action",
+            facts.has_next_action,
+            "recorded next action is advisory, never permission",
+        ),
+    ] {
+        execution.push(condition(id, Some(met), reason));
+    }
     for label in &c.prerequisites.tools {
         execution.push(native::probe(root, label));
     }
@@ -424,9 +490,7 @@ pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) 
         let id = format!("input:{input}");
         let mut result = file_finding(&id, &observation);
         if let Inspection::File(actual) = observation {
-            let commit = context["selected_commit"]
-                .as_str()
-                .ok_or("missing verified commit")?;
+            let commit = selected.commit;
             match super::selected_blob_budget(
                 root,
                 commit,
@@ -465,7 +529,7 @@ pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) 
         }
         execution.push(result);
     }
-    let mut completion = vec![required_tests(state, context, c)];
+    let mut completion = vec![required_tests(core.execution, recent, selected)];
     for output in &c.outputs {
         let id = format!("output:{}", output.id());
         match output {
@@ -509,19 +573,122 @@ pub(super) fn assess(root: &Path, state: &Value, context: &Value, c: &Contract) 
             }
         }
     }
-    let after = serde_json::to_value(crate::revision(root)?)?;
+    let after = crate::revision(root)?;
     execution.push(condition(
         "source_observation_stable",
-        Some(after == state["observed_revision"]),
+        Some(
+            state::ObservationStability::between(observed, &after)
+                == state::ObservationStability::MatchingEndpoints,
+        ),
         "endpoint source observations must match; not continuous mutation detection",
     ));
     let prerequisites = aggregate(&execution);
-    Ok(json!({
-        "schema":1,"scope":"read_only_C1","execution_prerequisites":{"status":prerequisites,"findings":execution},
-        "execution_readiness":{"status":if prerequisites=="blocked"{"blocked"}else{"unknown"},"reason":"prerequisites do not establish actual authorization or successful execution"},
-        "authorization":{"status":"unknown","reason":"external authorization not authenticated or granted; specification requests are inert"},
-        "completion_evidence":{"status":aggregate(&completion),"findings":completion,"task_completion":"not_established"},
-        "source_after":after,"task_checks_executed":false,"journal_writes":false,
-        "limitations":["point-in-time observations in a trusted controlled checkout", "tool versions do not verify cached dependencies or execution capability", "no task-associated execution evidence in C1", "hash ancestry policy and host trust remain as documented in 0.1-B"]
-    }))
+    Ok(Assessment {
+        execution: ExecutionReadiness::from_observations(prerequisites, core),
+        authorization: Authorization::Unknown,
+        after,
+        legacy: json!({
+            "schema":1,"scope":"read_only_C1","execution_prerequisites":{"status":prerequisites,"findings":execution},
+            "completion_evidence":{"status":aggregate(&completion),"findings":completion,"task_completion":"not_established"},
+            "task_checks_executed":false,"journal_writes":false,
+            "limitations":["point-in-time observations in a trusted controlled checkout", "tool versions do not verify cached dependencies or execution capability", "no task-associated execution evidence in C1", "hash ancestry policy and host trust remain as documented in 0.1-B"]
+        }),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use state::{ExecutionState, LifecycleKind, Snapshot};
+
+    #[test]
+    fn typed_readiness_blocks_on_each_core_condition() {
+        let clean = Revision {
+            commit: "a".repeat(40),
+            dirty: false,
+        };
+        let dirty = Revision {
+            commit: "a".repeat(40),
+            dirty: true,
+        };
+        let stale = Revision {
+            commit: "b".repeat(40),
+            dirty: false,
+        };
+        let base = Snapshot {
+            observed: &clean,
+            anchored: &clean,
+            lifecycle: LifecycleKind::Checkpoint,
+            next: "review",
+            execution: ExecutionState::Clear,
+        };
+        let make = |snapshot| state::evaluate(snapshot);
+        for (fixture, expected) in [
+            (base, ExecutionReadiness::Unknown),
+            (
+                Snapshot {
+                    lifecycle: LifecycleKind::Park,
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    observed: &dirty,
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    anchored: &dirty,
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    observed: &stale,
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    next: " \u{2003}",
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    execution: ExecutionState::PendingUnknown {
+                        id: "a1cc09a6-a9ee-4d9e-9bb2-62afb60cb85e",
+                    },
+                    ..base
+                },
+                ExecutionReadiness::BlockedByCore,
+            ),
+            (
+                Snapshot {
+                    execution: ExecutionState::Untracked,
+                    ..base
+                },
+                ExecutionReadiness::Unknown,
+            ),
+        ] {
+            assert_eq!(
+                ExecutionReadiness::from_observations("satisfied", &make(fixture)),
+                expected
+            );
+            assert_eq!(
+                ExecutionReadiness::from_observations("unknown", &make(fixture)),
+                expected
+            );
+            assert_eq!(
+                ExecutionReadiness::from_observations("blocked", &make(fixture)),
+                ExecutionReadiness::BlockedByPrerequisites
+            );
+        }
+    }
 }

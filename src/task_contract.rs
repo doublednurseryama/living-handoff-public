@@ -17,11 +17,7 @@ use std::{
 use uuid::Uuid;
 mod readiness;
 
-pub fn assess(root: &Path, state: &Value, context: &Value) -> Result<Value> {
-    // Context is constructed only after immutable verification and typed validation.
-    let contract: Contract = serde_json::from_value(context["specification"].clone())?;
-    readiness::assess(root, state, context, &contract)
-}
+pub(crate) use readiness::Assessment;
 
 /// C3-B toolchain preflight for the fixed `cargo test --offline --locked` recipe
 /// launched through GNU `timeout`.
@@ -70,7 +66,7 @@ struct Contract {
     supersedes: Option<Reference>,
 }
 
-struct SelectedContract<'a> {
+pub(crate) struct SelectedContract<'a> {
     commit: &'a str,
     document: &'a str,
     oid: String,
@@ -734,7 +730,11 @@ impl Selection {
         })
     }
 
-    fn load(&self, root: &Path, observed_commit: &str) -> Result<Option<SelectedContract<'_>>> {
+    pub(crate) fn load(
+        &self,
+        root: &Path,
+        observed_commit: &str,
+    ) -> Result<Option<SelectedContract<'_>>> {
         let Some(document) = &self.task_contract else {
             return Ok(None);
         };
@@ -786,18 +786,17 @@ impl Selection {
             specification,
         }))
     }
+}
 
-    pub fn context(&self, root: &Path, observed_commit: &str) -> Result<Option<Value>> {
-        let Some(SelectedContract {
+impl SelectedContract<'_> {
+    pub(crate) fn legacy_context(&self) -> Value {
+        let Self {
             commit,
             document,
             oid,
             specification,
-        }) = self.load(root, observed_commit)?
-        else {
-            return Ok(None);
-        };
-        Ok(Some(serde_json::json!({
+        } = self;
+        serde_json::json!({
             "schema": 1, "project_id": specification.project_id, "task_id": specification.task_id,
             "selected_commit": commit, "document_path": document, "blob_id": oid,
             "source_baseline": commit, "specification": specification,
@@ -806,7 +805,17 @@ impl Selection {
             "authorization": "Requested operations grant no execution permissions.",
             "readiness": "not_evaluated", "evidence_verification": "structural_only",
             "supersession_freshness": "unknown"
-        })))
+        })
+    }
+
+    pub(crate) fn assess(
+        &self,
+        root: &Path,
+        observed: &crate::Revision,
+        core: &crate::state::State<'_>,
+        recent: &[crate::ExecutionEvidence],
+    ) -> Result<Assessment> {
+        readiness::assess(root, observed, core, recent, self)
     }
 }
 

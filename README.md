@@ -70,7 +70,7 @@ The early observations include successes, failures, uncertainty and negative com
 - [Local software and CLI reference](docs/cli.md) — technical details for developers.
 - [Validation and limitations](docs/validation.md) — what was tested, on which source, and what remains unverified.
 
-The software here is **C3 (version 0.1.0)**, already validated and integrated in development. All 19 distributed source, manifest, license and test files match that integrated source. An independent build of this exact public distribution remains to be recorded. C4 is still in review and is not included. This is experimental software, not a production release. See [validation](docs/validation.md) for details.
+This source preview contains **C4 (version 0.1.0)** from the integrated development source. It adds opt-in state views for source, lifecycle, integrity and execution evidence. See [validation](docs/validation.md) for the evidence and limits of this source snapshot. The chat and research exercises remain available without building the CLI.
 
 ## About this project
 

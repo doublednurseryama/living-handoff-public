@@ -162,6 +162,13 @@ fn dirty_checkpoint_remains_blocked_after_cleaning_and_lifecycle_transitions() {
     f.ok(&["park"]);
     f.ok(&["resume"]);
     f.blocked("dirty");
+    let verify = f.cli(&["verify"]);
+    assert_eq!(verify.status.code(), Some(1));
+    assert!(verify.stdout.is_empty());
+    assert_eq!(
+        verify.stderr,
+        b"handoff: working tree dirty; WIP recovery not implemented\n",
+    );
     f.ok(&["checkpoint", "Explicit clean reconciliation", "Continue"]);
     f.ok(&["verify"]);
 }

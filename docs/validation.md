@@ -1,40 +1,29 @@
 # Validation and limitations
 
-The public repository is now a human-readable distribution of C3. Development C3 was integrated and owner-approved at `3c8433633944e5bbf720f1d3ea552e2c5534bd8d`; its merged tree matched the tested candidate. The development main CI recorded 77/77 online and offline. On December 17, 2026, all 19 public source, manifest, license and test file blob IDs were independently compared to that integrated revision and matched. This is a source-equivalence check, not a new execution of the regression suite. C4 remains a separate development review candidate and is not shipped here.
+This source preview contains the integrated C4 implementation. The 21 source, manifest, license and test blobs were matched to the integrated source. Source equivalence and execution evidence are separate.
 
-## Prior integrated C3 evidence
+## Development evidence
 
-The source snapshot is drawn from the integrated C3 development revision. Earlier recorded review evidence includes:
+Development hosted checks were independently reviewed for the integrated revision. The hosted workflow runs ordinary and offline Rust tests, strict Clippy, a debug build and CLI help. It does not use `--locked`. Separately, operator receipts reported 72/72 locked online and offline tests on Windows MSVC and 95/95 on Linux and WSL, including the 240-input state matrix and the three evidence-applicability regressions. Fixed execution checks require Linux and GNU timeout.
 
-| Scope | Recorded outcome |
-| --- | --- |
-| Rust regression suite | 77/77 online and offline on the later Debian candidate |
-| CLI validation | 41/41 (after installing the missing system SQLite CLI used by the test harness) |
-| Cross-version writer compatibility | Four compatibility groups passed |
-| Platform review | Debian Linux, WSL and native Windows journal/compatibility validation |
-| Bundled SQLite | 3.54.1 (Linux release binary inspection); rusqlite 0.41.0 and libsqlite3-sys 0.39.1 |
+An archived legacy harness was reported to reproduce 119 comparisons across 11 fixtures. A further 11 comparisons from an unpreserved extension remain unconfirmed. The historical CLI harness is outside this source preview.
 
-These are historical development results, not test results for this distribution commit. The initial CLI result was 36 pass / 5 fail with the external sqlite3 utility missing; the rerun after installing it was 41/41. Fixed-check execution is supported only under its documented Linux prerequisites; Windows journal compatibility is not evidence of native Windows execution support.
+## Verify this distribution
 
-The chain checks stored history consistency, not authenticity. Legacy unchained events remain undetectable by the chain. A pending intent is neither pass nor fail; operator closure records unknown. Local file guards and locks assume trusted project directories. In particular, a separate symlink check and lock-file open are not an atomic no-follow operation. Do not use hostile or shared writable directories as a security boundary.
-
-## Distribution verification
-
-The distribution is a source-only public preview of the integrated C3 milestone. No C4 changes, internal development history, private operational data, binaries, dependency sources or active journal are included in the candidate tree. Prior validation does not replace independent build and test of this exact distribution.
-
-For independent validation of this exact public distribution, use a clean checkout and run:
+Use a clean checkout with Rust, Cargo, Git and compatible C build tools. After the online test has populated the cache, run the offline test and build.
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo build --release --locked
+cargo test --locked --offline
+cargo build --release --locked --offline
 git diff --check
 git status --short
 ```
 
-After dependencies have been fetched, repeat using `--offline --locked` where supported. Record revision, platform, toolchain, exact results, and any skipped tests or prerequisites. The historical standalone CLI harness is not distributed here; do not imply it ran against this snapshot. Before distributing binaries, independently review and include applicable dependency notices for the actual target artifacts. The source project is MIT licensed.
+Use the built executable for CLI help and the [disposable walkthrough](own-project.md#disposable-lifecycle-walkthrough). Record the exact public candidate revision, toolchain, test results and platform exclusions separately from development receipts. The [fresh-agent exercise](onboarding-acceptance.md) requires a fresh participant before any onboarding result can be claimed.
 
-Do not use experimental research activities or owner reports as software release validation.
+The journal chain checks stored history consistency. Authentication and detection of tail changes require other evidence. Earlier unchained history is outside the chain's coverage. A pending intent can be explicitly resolved as unknown, subject to operator confirmation. Use trusted local paths and known writers. See [CLI limits](cli.md#what-the-journal-does-and-does-not-do).
 
-The [fresh-agent onboarding acceptance exercise](onboarding-acceptance.md) describes the desired cross-mode workflow. It has not yet been executed against this distribution. Documentation examples and previous exploratory observations are not proof of fresh-agent interoperability.
+The project includes its [MIT license](../LICENSE). This source preview references dependencies in Cargo metadata. It includes no prebuilt executables or vendored dependencies. Review applicable dependency and runtime notices for actual target artifacts before distributing binaries.

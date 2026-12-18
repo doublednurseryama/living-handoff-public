@@ -500,3 +500,88 @@ fn selection_is_mandatory_and_invalid_contracts_never_run_probes() {
     assert!(!f.root.join(".handoff/TASK-RAN").exists());
     assert!(!f.root.join(".handoff/PROBED").exists());
 }
+
+#[test]
+fn state_v1_withholds_positive_current_completion_when_source_endpoints_change() {
+    let f = Fixture::new(|c| c["prerequisites"]["tools"] = json!(["rustc"]));
+    fs::create_dir(f.root.join("target")).unwrap();
+    fs::write(f.root.join("target/result.txt"), "fixture\n").unwrap();
+    f.script(
+        "rustc",
+        &format!(
+            "printf changed > '{}/input.txt'\nprintf 'rustc fixture\n'",
+            f.root.display(),
+        ),
+    );
+    let journal = f.root.join(".handoff/journal.sqlite3");
+    let before = fs::read(&journal).unwrap();
+    let output = f.ok(&[
+        "readiness",
+        "--state-version",
+        "1",
+        "--task-contract",
+        "tasks/task.json",
+        "--contract-commit",
+        &f.baseline,
+    ]);
+    let packet: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let legacy = packet["task_readiness"]["completion_evidence"]["findings"]
+        .as_array()
+        .unwrap();
+    assert!(legacy
+        .iter()
+        .any(|f| f["id"] == "output:result" && f["status"] == "satisfied"));
+    let state = &packet["project_state"];
+    assert_eq!(state["source_observation"]["status"], "unstable");
+    assert_eq!(state["basic_continuation"], "unknown");
+    assert_eq!(state["execution_readiness"], "blocked");
+    assert_eq!(
+        state["task"]["assessment"]["completion_evidence"]["status"],
+        "unknown"
+    );
+    assert!(state["task"]["assessment"]["completion_evidence"]
+        .get("findings")
+        .is_none());
+    assert_eq!(fs::read(journal).unwrap(), before);
+}
+
+#[test]
+fn versioned_read_keeps_its_snapshot_when_a_wal_writer_checkpoints_mid_assessment() {
+    let f = Fixture::new(|c| c["prerequisites"]["tools"] = json!(["rustc"]));
+    let conn = rusqlite::Connection::open(f.root.join(".handoff/journal.sqlite3")).unwrap();
+    let mode: String = conn
+        .query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(mode, "wal");
+    let before: Value = serde_json::from_slice(&f.ok(&["status"]).stdout).unwrap();
+    f.script(
+        "rustc",
+        &format!(
+            "'{}' --project '{}' checkpoint 'Concurrent fixture checkpoint' 'Next fixture action' >/dev/null || exit 1\nprintf 'rustc fixture\n'",
+            env!("CARGO_BIN_EXE_handoff"), f.root.display(),
+        ),
+    );
+    let output = f.ok(&[
+        "readiness",
+        "--state-version",
+        "1",
+        "--task-contract",
+        "tasks/task.json",
+        "--contract-commit",
+        &f.baseline,
+    ]);
+    let packet: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(packet["checkpoint"], before);
+    assert_eq!(packet["project_state"]["lifecycle"]["id"], before["id"]);
+    assert_eq!(
+        packet["project_state"]["source_checkpoint"]["id"],
+        before["id"]
+    );
+    assert_eq!(
+        packet["project_state"]["source_observation"]["status"],
+        "matching_endpoints"
+    );
+    let later: Value = serde_json::from_slice(&f.ok(&["status", "--json"]).stdout).unwrap();
+    assert_ne!(later["lifecycle"]["id"], before["id"]);
+    assert_eq!(later["lifecycle"]["next"], "Next fixture action");
+}

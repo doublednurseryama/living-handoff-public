@@ -16,6 +16,8 @@ mod execution;
 mod integrity;
 mod lock;
 mod runner;
+mod state;
+mod state_view;
 mod task_contract;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -37,7 +39,8 @@ enum Action {
         #[arg(long)]
         synthetic_format_2: bool,
     },
-    Status,
+    /// Inspect project state. Bare status prints the legacy lifecycle record.
+    Status(StatusOptions),
     Start {
         task: String,
         next: String,
@@ -48,11 +51,13 @@ enum Action {
     },
     Park,
     Resume,
-    Verify,
+    Verify(StateOptions),
     /// Validate the local journal without changing it or running project commands.
     Audit,
     Export,
     Packet {
+        #[command(flatten)]
+        state: StateOptions,
         #[command(flatten)]
         selection: task_contract::Selection,
         #[arg(long, requires = "task_contract")]
@@ -61,10 +66,14 @@ enum Action {
     /// Observe task prerequisites and completion gaps without executing task checks.
     Readiness {
         #[command(flatten)]
+        state: StateOptions,
+        #[command(flatten)]
         selection: task_contract::Selection,
     },
     /// Render current documentation or compare an existing local projection.
     Docs {
+        #[command(flatten)]
+        state: StateOptions,
         #[arg(long)]
         check: Option<PathBuf>,
         #[command(flatten)]
@@ -102,6 +111,30 @@ enum Action {
         #[arg(long)]
         approve: bool,
     },
+}
+
+#[derive(clap::Args)]
+#[group(multiple = false)]
+struct StatusOptions {
+    /// Show the legacy lifecycle JSON.
+    #[arg(long)]
+    legacy: bool,
+    /// Show current source, blockers, pending work and the recorded action.
+    #[arg(long)]
+    brief: bool,
+    /// Show current state with integrity, evidence and recovery details.
+    #[arg(long)]
+    verbose: bool,
+    /// Output one state v1 JSON object.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(clap::Args)]
+struct StateOptions {
+    /// Include opt-in project state version 1.
+    #[arg(long, value_parser = clap::value_parser!(u8).range(1..=1))]
+    state_version: Option<u8>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -418,8 +451,107 @@ fn audit(conn: &Connection) -> Result<Audit> {
     })
 }
 
+// The caller supplies events read after audit in the same journal transaction.
+fn core_state<'a>(
+    observed: &Revision,
+    anchor: &Event,
+    lifecycle: &Event,
+    audit: &'a Audit,
+) -> Result<state::State<'a>> {
+    use state::{ExecutionState, LifecycleKind};
+    let kind = match lifecycle.kind.as_str() {
+        "init" => LifecycleKind::Init,
+        "start" => LifecycleKind::Start,
+        "checkpoint" => LifecycleKind::Checkpoint,
+        "park" => LifecycleKind::Park,
+        "resume" => LifecycleKind::Resume,
+        _ => return Err("invalid audited lifecycle event".into()),
+    };
+    let execution = match (lifecycle.schema, audit.pending.as_deref()) {
+        (2, Some(id)) => ExecutionState::PendingUnknown { id },
+        (2, None) => ExecutionState::Clear,
+        (1, None) => ExecutionState::Untracked,
+        _ => return Err("invalid audited execution state".into()),
+    };
+    let core = state::evaluate(state::Snapshot {
+        observed,
+        anchored: &anchor.revision,
+        lifecycle: kind,
+        next: &lifecycle.next,
+        execution,
+    });
+    Ok(core)
+}
+
+fn packet_blocker(blocker: state::Blocker) -> &'static str {
+    use state::Blocker::*;
+    match blocker {
+        RevisionChanged => "revision changed",
+        DirtyWorktree => "dirty worktree; WIP recovery unavailable",
+        ProjectParked => "project parked",
+        NoNextAction => "no next action recorded",
+        ExecutionPending => "execution intent has no result; outcome unknown",
+    }
+}
+
+fn verify_blocker(blocker: state::Blocker) -> &'static str {
+    match blocker {
+        state::Blocker::DirtyWorktree => "working tree dirty; WIP recovery not implemented",
+        other => packet_blocker(other),
+    }
+}
+
 // Single snapshot projection for machine and human views.
-fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json::Value> {
+struct ReadSnapshot<'a> {
+    anchor: Event,
+    lifecycle: Event,
+    core: state::State<'a>,
+}
+
+fn read_snapshot<'a>(
+    conn: &Connection,
+    rev: &Revision,
+    audit: &'a Audit,
+) -> Result<ReadSnapshot<'a>> {
+    let lifecycle = latest(conn)?;
+    let anchor = source_checkpoint(conn)?;
+    let core = core_state(rev, &anchor, &lifecycle, audit)?;
+    Ok(ReadSnapshot {
+        anchor,
+        lifecycle,
+        core,
+    })
+}
+
+// Keep the recorded revision separate from whether the check preserved it.
+struct CheckEvidence {
+    seq: i64,
+    created: String,
+    revision: Revision,
+    record: serde_json::Value,
+    matches_observed_revision: bool,
+    revision_unchanged: bool,
+    effective_success: bool,
+}
+
+impl CheckEvidence {
+    fn legacy_value(&self) -> serde_json::Value {
+        serde_json::json!({
+            "seq": self.seq, "created": self.created, "commit": self.revision.commit,
+            "record": self.record, "matches_observed_revision": self.matches_observed_revision,
+            "effective_success": self.effective_success,
+        })
+    }
+}
+
+struct PacketEvidence {
+    project: Option<String>,
+    task: Option<String>,
+    recent_checks: Vec<CheckEvidence>,
+    executions: Vec<ExecutionEvidence>,
+}
+
+fn packet_evidence(conn: &Connection, rev: &Revision) -> Result<PacketEvidence> {
     let mut stmt = conn.prepare("SELECT seq, created, payload FROM events ORDER BY seq")?;
     let rows = stmt.query_map([], |r| {
         Ok((
@@ -431,12 +563,12 @@ fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json
     let mut project = None;
     let mut task = None;
     let mut evidence = Vec::new();
-    let mut executions: Vec<serde_json::Value> = Vec::new();
+    let mut executions = Vec::new();
     for row in rows {
         let (seq, created, payload) = row?;
-        let event = Event::decode(&payload)?;
-        if let Some(execution) = &event.execution {
-            project_execution(&mut executions, seq, &created, &event, execution, rev)?;
+        let mut event = Event::decode(&payload)?;
+        if let Some(execution) = event.execution.take() {
+            collect_execution(&mut executions, seq, created, event, execution, rev)?;
             continue;
         }
         match event.kind.as_str() {
@@ -444,48 +576,73 @@ fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json
             "start" => task = Some(event.note.clone()),
             "check_evidence" => {
                 let record: serde_json::Value = serde_json::from_str(&event.note)?;
-                let current_revision =
+                let matches_observed_revision =
                     !rev.dirty && !event.revision.dirty && event.revision.commit == rev.commit;
-                let effective_success = record["result"]["success"].as_bool() == Some(true)
-                    && record["revision_unchanged"].as_bool() == Some(true);
-                evidence.push(serde_json::json!({"seq":seq,"created":created,"commit":event.revision.commit,"record":record,"matches_observed_revision":current_revision,"effective_success":effective_success}));
+                let revision_unchanged = record["revision_unchanged"] == true;
+                let effective_success = record["result"]["success"] == true && revision_unchanged;
+                evidence.push(CheckEvidence {
+                    seq,
+                    created,
+                    revision: event.revision,
+                    record,
+                    matches_observed_revision,
+                    revision_unchanged,
+                    effective_success,
+                });
             }
             _ => {}
         }
     }
-    let last = latest(conn)?;
-    let source = source_checkpoint(conn)?;
-    let mut blockers = Vec::new();
-    if rev.commit != source.revision.commit {
-        blockers.push("revision changed");
-    }
-    if rev.dirty || source.revision.dirty {
-        blockers.push("dirty worktree; WIP recovery unavailable");
-    }
-    if last.kind == "park" {
-        blockers.push("project parked");
-    }
-    if last.next.trim().is_empty() {
-        blockers.push("no next action recorded");
-    }
-    if audit.pending.is_some() {
-        blockers.push("execution intent has no result; outcome unknown");
-    }
     evidence.reverse();
     evidence.truncate(5);
+    executions.reverse();
+    executions.truncate(5);
+    Ok(PacketEvidence {
+        project,
+        task,
+        recent_checks: evidence,
+        executions,
+    })
+}
+
+fn legacy_packet(
+    rev: &Revision,
+    audit: &Audit,
+    read: &ReadSnapshot<'_>,
+    evidence: &PacketEvidence,
+) -> serde_json::Value {
+    let ReadSnapshot {
+        anchor: source,
+        lifecycle: last,
+        core,
+    } = read;
+    let blockers: Vec<_> = core.blockers.iter().copied().map(packet_blocker).collect();
+    let recent_checks: Vec<_> = evidence
+        .recent_checks
+        .iter()
+        .map(CheckEvidence::legacy_value)
+        .collect();
     let mut state = serde_json::json!({
-        "schema": 1, "project": project, "task": task,
+        "schema": 1, "project": evidence.project, "task": evidence.task,
         "checkpoint": last, "source_checkpoint": source, "observed_revision": rev,
-        "blockers": blockers, "recent_test_evidence": evidence,
+        "blockers": blockers, "recent_test_evidence": recent_checks,
         "execution_readiness": "not_fully_verified",
         "authorization": "Recorded next action is advisory; verify permission before execution.",
         "limitations": ["No source or WIP restoration", "No tool or permission preflight", "No external model access verification"]
     });
     if last.schema == 2 {
-        state["pending_execution_intent"] = serde_json::json!(audit.pending);
-        executions.reverse();
-        executions.truncate(5);
-        state["execution_evidence"] = serde_json::Value::Array(executions);
+        let pending = match core.execution {
+            state::ExecutionState::PendingUnknown { id } => Some(id),
+            state::ExecutionState::Untracked | state::ExecutionState::Clear => None,
+        };
+        state["pending_execution_intent"] = serde_json::json!(pending);
+        state["execution_evidence"] = serde_json::Value::Array(
+            evidence
+                .executions
+                .iter()
+                .map(ExecutionEvidence::legacy_value)
+                .collect(),
+        );
     }
     if let Some(summary) = &audit.integrity {
         state["journal_integrity"] = serde_json::json!({
@@ -494,26 +651,108 @@ fn packet(conn: &Connection, rev: &Revision, audit: &Audit) -> Result<serde_json
             "scope": "Tamper evidence for stored events before the head. Not authentication; truncation or a rewritten head is detectable only against an externally recorded head digest.",
         });
     }
-    Ok(state)
+    state
 }
 
-// Format-2 execution records, one entry per intent. Observations only: a result
-// never establishes task completion, and a pending intent has an unknown outcome.
-fn project_execution(
-    entries: &mut Vec<serde_json::Value>,
+pub(crate) struct ExecutionEvidence {
+    pub(crate) id: String,
     seq: i64,
-    created: &str,
-    event: &Event,
-    execution: &Execution,
+    created: String,
+    pub(crate) check: execution::CheckIdentity,
+    toolchain: Option<Vec<execution::ToolObservation>>,
+    revision: Revision,
+    pub(crate) current: bool,
+    pub(crate) conclusion: Conclusion,
+}
+
+pub(crate) enum Conclusion {
+    Pending,
+    Result {
+        seq: i64,
+        started_unix: u64,
+        elapsed_ms: u64,
+        outcome: Outcome,
+        revision: Revision,
+        source_unchanged: bool,
+    },
+    ResolvedUnknown {
+        seq: i64,
+        created: String,
+        reason: ResolutionReason,
+        note: String,
+        revision: Revision,
+    },
+}
+
+impl ExecutionEvidence {
+    fn legacy_value(&self) -> serde_json::Value {
+        let mut value = serde_json::json!({
+            "intent_id": self.id, "intent_seq": self.seq, "created": self.created,
+            "check": self.check, "toolchain": self.toolchain, "intent_revision": self.revision,
+            "matches_observed_revision": self.current,
+        });
+        match &self.conclusion {
+            Conclusion::Pending => {
+                value["state"] = "pending".into();
+                value["outcome"] = "unknown".into();
+            }
+            Conclusion::Result {
+                seq,
+                started_unix,
+                elapsed_ms,
+                outcome,
+                revision,
+                source_unchanged,
+            } => {
+                value["state"] = "result".into();
+                value["outcome"] = serde_json::json!(outcome);
+                value["result_seq"] = (*seq).into();
+                value["started_unix"] = (*started_unix).into();
+                value["elapsed_ms"] = (*elapsed_ms).into();
+                value["result_revision"] = serde_json::json!(revision);
+                value["source_unchanged"] = (*source_unchanged).into();
+                value["effective_success"] =
+                    (matches!(outcome, Outcome::Exited { code: 0 }) && *source_unchanged).into();
+            }
+            Conclusion::ResolvedUnknown {
+                seq,
+                created,
+                reason,
+                note,
+                revision,
+            } => {
+                value["state"] = "resolved_unknown".into();
+                value["outcome"] = "unknown".into();
+                value["resolution"] = serde_json::json!({
+                    "seq": seq, "created": created, "reason": reason, "note": note,
+                    "revision": revision,
+                    "meaning": "operator closed the intent; outcome remains unknown and is not test evidence",
+                });
+            }
+        }
+        value
+    }
+}
+
+fn collect_execution(
+    entries: &mut Vec<ExecutionEvidence>,
+    seq: i64,
+    created: String,
+    event: Event,
+    execution: Execution,
     observed: &Revision,
 ) -> Result<()> {
     match execution {
-        Execution::Intent { check, toolchain } => entries.push(serde_json::json!({
-            "intent_id": event.id, "intent_seq": seq, "created": created,
-            "check": check, "toolchain": toolchain, "intent_revision": event.revision,
-            "matches_observed_revision": !observed.dirty && event.revision.commit == observed.commit,
-            "state": "pending", "outcome": "unknown",
-        })),
+        Execution::Intent { check, toolchain } => entries.push(ExecutionEvidence {
+            id: event.id,
+            seq,
+            created,
+            check,
+            toolchain,
+            current: !observed.dirty && event.revision.commit == observed.commit,
+            revision: event.revision,
+            conclusion: Conclusion::Pending,
+        }),
         Execution::Result {
             intent_id,
             started_unix,
@@ -523,32 +762,32 @@ fn project_execution(
             let entry = entries
                 .iter_mut()
                 .rev()
-                .find(|e| e["intent_id"] == *intent_id)
+                .find(|e| e.id == intent_id)
                 .ok_or("execution result without intent")?;
-            let source_unchanged = !event.revision.dirty
-                && serde_json::to_value(&event.revision)? == entry["intent_revision"];
-            let exit_zero = matches!(outcome, Outcome::Exited { code: 0 });
-            entry["state"] = "result".into();
-            entry["outcome"] = serde_json::to_value(outcome)?;
-            entry["result_seq"] = seq.into();
-            entry["started_unix"] = (*started_unix).into();
-            entry["elapsed_ms"] = (*elapsed_ms).into();
-            entry["result_revision"] = serde_json::to_value(&event.revision)?;
-            entry["source_unchanged"] = source_unchanged.into();
-            entry["effective_success"] = (exit_zero && source_unchanged).into();
+            entry.conclusion = Conclusion::Result {
+                seq,
+                started_unix,
+                elapsed_ms,
+                outcome,
+                source_unchanged: !event.revision.dirty && event.revision == entry.revision,
+                revision: event.revision,
+            };
         }
-        Execution::Resolution { intent_id, reason, .. } => {
+        Execution::Resolution {
+            intent_id, reason, ..
+        } => {
             let entry = entries
                 .iter_mut()
                 .rev()
-                .find(|e| e["intent_id"] == *intent_id)
+                .find(|e| e.id == intent_id)
                 .ok_or("execution resolution without intent")?;
-            entry["state"] = "resolved_unknown".into();
-            entry["resolution"] = serde_json::json!({
-                "seq": seq, "created": created, "reason": reason,
-                "note": event.note, "revision": event.revision,
-                "meaning": "operator closed the intent; outcome remains unknown and is not test evidence",
-            });
+            entry.conclusion = Conclusion::ResolvedUnknown {
+                seq,
+                created,
+                reason,
+                note: event.note,
+                revision: event.revision,
+            };
         }
     }
     Ok(())
@@ -587,6 +826,9 @@ fn render_docs(state: &serde_json::Value) -> Result<String> {
     if state.get("journal_integrity").is_some() {
         sections.push(("Journal integrity (format 2)", "journal_integrity"));
     }
+    if state.get("project_state").is_some() {
+        sections.push(("Project state v1", "project_state"));
+    }
     for (label, key) in sections {
         out.push_str(&format!("## {label}\n\n"));
         for line in serde_json::to_string_pretty(&state[key])?.lines() {
@@ -605,15 +847,50 @@ fn packet_with_task(
     root: &Path,
     selection: &task_contract::Selection,
     readiness: bool,
+    current: bool,
 ) -> Result<serde_json::Value> {
-    let mut state = packet(conn, rev, &audit(conn)?)?;
-    if let Some(context) = selection.context(root, &rev.commit)? {
-        if readiness {
-            state["task_readiness"] = task_contract::assess(root, &state, &context)?;
+    let audit = audit(conn)?;
+    let read = read_snapshot(conn, rev, &audit)?;
+    let evidence = packet_evidence(conn, rev)?;
+    let mut state = legacy_packet(rev, &audit, &read, &evidence);
+    let selected = selection.load(root, &rev.commit)?;
+    let (context, assessment) = match selected {
+        Some(selected) => {
+            let assessment = if readiness {
+                Some(selected.assess(root, rev, &read.core, &evidence.executions)?)
+            } else {
+                None
+            };
+            (Some(selected.legacy_context()), assessment)
         }
+        None if readiness => {
+            return Err("readiness requires --task-contract and --contract-commit".into())
+        }
+        None => (None, None),
+    };
+    if current {
+        let after;
+        let endpoint = match &assessment {
+            Some(assessment) => &assessment.after,
+            None => {
+                after = revision(root)?;
+                &after
+            }
+        };
+        state["project_state"] = state_view::project(
+            rev,
+            endpoint,
+            &read,
+            &audit,
+            &evidence,
+            context.as_ref().zip(assessment.as_ref()),
+        );
+    }
+    if let Some(assessment) = assessment {
+        state["task_readiness"] = assessment.legacy();
+    }
+    if let Some(context) = context {
         state["selected_task_context"] = context;
-    } else if readiness {
-        return Err("readiness requires --task-contract and --contract-commit".into());
     }
     Ok(state)
 }
@@ -648,11 +925,11 @@ fn run(cli: Cli) -> Result<()> {
     }
     let read_only = matches!(
         &cli.command,
-        Action::Status
+        Action::Status(_)
             | Action::Export
             | Action::Packet { .. }
             | Action::Readiness { .. }
-            | Action::Verify
+            | Action::Verify(_)
             | Action::Audit
             | Action::Docs { .. }
     );
@@ -700,10 +977,25 @@ fn run(cli: Cli) -> Result<()> {
                 println!("Pending execution intent {id}; outcome unknown");
             }
         }
-        Action::Status => {
+        Action::Status(options) => {
             let conn = conn.transaction()?;
-            audit(&conn)?;
-            println!("{}", serde_json::to_string_pretty(&latest(&conn)?)?);
+            let audit = audit(&conn)?;
+            let read = read_snapshot(&conn, &rev, &audit)?;
+            if options.legacy || !(options.brief || options.verbose || options.json) {
+                println!("{}", serde_json::to_string_pretty(&read.lifecycle)?);
+            } else {
+                let evidence = packet_evidence(&conn, &rev)?;
+                let after = revision(&root)?;
+                if options.json {
+                    let value = state_view::project(&rev, &after, &read, &audit, &evidence, None);
+                    println!("{}", serde_json::to_string_pretty(&value)?);
+                } else {
+                    print!(
+                        "{}",
+                        state_view::human(&rev, &after, &read, &audit, &evidence, options.verbose)
+                    );
+                }
+            }
         }
         Action::Export => {
             let conn = conn.transaction()?;
@@ -794,21 +1086,32 @@ fn run(cli: Cli) -> Result<()> {
         Action::Packet {
             selection,
             readiness,
+            state,
         } => {
             let conn = conn.transaction()?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&packet_with_task(
-                    &conn, &rev, &root, &selection, readiness
+                    &conn,
+                    &rev,
+                    &root,
+                    &selection,
+                    readiness,
+                    state.state_version.is_some()
                 )?)?
             );
         }
-        Action::Readiness { selection } => {
+        Action::Readiness { selection, state } => {
             let conn = conn.transaction()?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&packet_with_task(
-                    &conn, &rev, &root, &selection, true
+                    &conn,
+                    &rev,
+                    &root,
+                    &selection,
+                    true,
+                    state.state_version.is_some()
                 )?)?
             );
         }
@@ -816,10 +1119,16 @@ fn run(cli: Cli) -> Result<()> {
             check,
             selection,
             readiness,
+            state,
         } => {
             let conn = conn.transaction()?;
             let rendered = render_docs(&packet_with_task(
-                &conn, &rev, &root, &selection, readiness,
+                &conn,
+                &rev,
+                &root,
+                &selection,
+                readiness,
+                state.state_version.is_some(),
             )?)?;
             if let Some(path) = check {
                 if fs::read(path)? != rendered.as_bytes() {
@@ -833,33 +1142,41 @@ fn run(cli: Cli) -> Result<()> {
                 print!("{rendered}");
             }
         }
-        Action::Verify => {
+        Action::Verify(options) => {
             let conn = conn.transaction()?;
             let audit = audit(&conn)?;
-            let last = latest(&conn)?;
-            let source = source_checkpoint(&conn)?;
-            let mut blockers = Vec::new();
-            if source.revision.commit != rev.commit {
-                blockers.push("revision changed");
+            let read = read_snapshot(&conn, &rev, &audit)?;
+            if options.state_version.is_some() {
+                let evidence = packet_evidence(&conn, &rev)?;
+                let after = revision(&root)?;
+                let value = state_view::project(&rev, &after, &read, &audit, &evidence, None);
+                println!("{}", serde_json::to_string_pretty(&value)?);
+                if !read.core.allows_basic_verification() {
+                    return Err(read
+                        .core
+                        .blockers
+                        .iter()
+                        .copied()
+                        .map(state_view::code)
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                        .into());
+                }
+                if state::ObservationStability::between(&rev, &after)
+                    == state::ObservationStability::ChangedEndpoints
+                {
+                    return Err("source observation unstable".into());
+                }
+            } else {
+                if !read.core.allows_basic_verification() {
+                    let blockers: Vec<_> =
+                        read.core.blockers.into_iter().map(verify_blocker).collect();
+                    return Err(blockers.join("; ").into());
+                }
+                println!(
+                    "Basic revision check passed; full execution readiness is not yet implemented"
+                );
             }
-            if source.revision.dirty || rev.dirty {
-                blockers.push("working tree dirty; WIP recovery not implemented");
-            }
-            if last.kind == "park" {
-                blockers.push("project parked");
-            }
-            if last.next.trim().is_empty() {
-                blockers.push("no next action recorded");
-            }
-            if audit.pending.is_some() {
-                blockers.push("execution intent has no result; outcome unknown");
-            }
-            if !blockers.is_empty() {
-                return Err(blockers.join("; ").into());
-            }
-            println!(
-                "Basic revision check passed; full execution readiness is not yet implemented"
-            );
         }
         action => {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
