@@ -1,4 +1,4 @@
-# Local software — C4 source preview
+# Local software — C5-A source preview
 
 The executable is `handoff`, distinct from the conversational `lh` requests. Use a trusted local Git worktree with at least one commit. Build from source with a compatible installed Rust toolchain, Cargo and the platform C build tools needed for bundled SQLite. Git is required. On Linux, the fixed execution checks also require GNU timeout and a working compatible Cargo environment.
 
@@ -28,6 +28,7 @@ The global option `--project <path>` precedes the command and defaults to the cu
 | `packet [selection] [--readiness]` | Render a portable continuation packet. |
 | `readiness [selection]` | Observe contract prerequisites and completion gaps. |
 | `docs [--check <path>] [selection] [--readiness]` | Render documentation or compare an existing projection. |
+| `docs --portable <manifest>` | Render a manifest-selected JSON snapshot and Markdown region to stdout; read-only, separate from legacy docs options. |
 | `run-check --approve` | Legacy format-1 fixed check; requires clean checkpointed revision and an active project. |
 | `run-task-check [selection] --check-id <id> --approve` | Run a selected contract's fixed check in a synthetic format-2 journal when gates pass. |
 | `resolve-intent --intent-id <id> --reason <interrupted\|abandoned\|unknown> --note <note> --confirm-no-active-run --approve` | Explicitly close a pending intent as outcome unknown; not a rerun or completed task. |
@@ -51,6 +52,36 @@ Bare `status` and `status --legacy` produce lifecycle JSON. They can omit a pend
 Use `project_state` for state v1 decisions in versioned packet and readiness. Contract-bound readiness requires both selection options. Packet and docs also need `--readiness` to include that assessment. Only state version 1 is supported. Journal format and state version are separate.
 
 The global blockers are `REVISION_CHANGED`, `DIRTY_WORKTREE`, `PROJECT_PARKED`, `NO_NEXT_ACTION` and `EXECUTION_PENDING` in that order when present. A pending intent retains its exact ID and unknown outcome. Format 1 does not track execution intents. A stable recorded result can apply to the observed revision even when it failed. Dirty, invalidated, unstable or resolved-unknown evidence has unknown applicability. Raw outcomes remain available. Matching source endpoints establish point-in-time equality. Authority remains unknown. Keep state, packet and rendered journal documentation private.
+
+## Opt-in portable documentation (C5-A)
+
+This is a projection, not a public export of the journal itself. Use a disposable synthetic Git project to try it. C5-A adds no journal format, migration, decision register, automatic in-place write or journal-free freshness check. The existing commands retain their behavior.
+
+The manifest is a regular file tracked in the subject commit. An example `portable.json` for a fictional project:
+
+```json
+{
+  "portable_manifest": 1,
+  "project_id": "0b5e6a52-3a53-4f0c-9d55-6c2f1a7e9b10",
+  "project_label": "Example project",
+  "audience": "public",
+  "fields": [],
+  "output": {
+    "markdown": "HANDOFF.md",
+    "snapshot": "portable-state.json"
+  }
+}
+```
+
+Commit the manifest in the disposable project and establish an appropriate journal checkpoint. The local private association file `.handoff/portable-binding.json` requires `portable_binding: 1`, the same project UUID, and `journal_init_id` matching the first journal event's ID. Inspect the local `handoff export` privately to identify that event. There is no binding creation command; create the file only with authority, keep it ignored and never share the raw ID or journal. A matching binding establishes an association, not authentication.
+
+```sh
+handoff docs --portable portable.json
+```
+
+Use the built executable path if it is not installed. The command reads the manifest's committed bytes and refuses dirty or unstable source observations and unsafe or mismatched inputs. The output is one JSON envelope containing `snapshot`, `markdown_region` and proposed output paths. Nine safety/status fields are mandatory even when `fields` is empty. The `repository` audience optionally selects `task`, `next_action` or `checkpoint_note`; the `public` audience refuses them. Task evidence declaring a different project is omitted with a count, but pending execution still blocks. Private journal IDs, timestamps and raw evidence are not exported by the normal public view. Review all selected metadata and outputs before sharing; a field allowlist is not a secret scanner.
+
+This option cannot be combined with legacy `--check`, `--state-version`, `--readiness` or task-contract selection. It does not write either target or grant permission. Preserve generated artifacts deliberately and label their exact subject revision; no C5-B drift or CI check is provided.
 
 ## What the journal does and does not do
 

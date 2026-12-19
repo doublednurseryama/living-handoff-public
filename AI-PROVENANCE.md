@@ -15,3 +15,7 @@ The [original provenance record](https://github.com/samcovin/living-handoff-publ
 ## Local C4 source preview — December 2026
 
 OpenAI Codex, GPT-6 as reported, prepared the local source transfer, edited public-facing documentation and ran distribution validation. Exact serving variant and configured reasoning effort were unavailable. The 21 allowlisted Git blobs were checked against the integrated development source. This role did not include authorship of the transferred implementation. Platform validation and the independent onboarding trial remain separate evidence. The owner retains publication authority.
+
+## C5-A source preview update — December 19, 2026
+
+Claude Opus 5.5 (Claude Code; effort not exposed) implemented and corrected the portable projection. OpenAI ChatGPT (GPT-6.2; configured effort not exposed) performed independent static source review, and an OpenAI Codex-assisted workstation validation was recorded separately (exact model/effort not established here). The owner authorized updating the public source from development main. ChatGPT performed this source-equivalence and public documentation update, without importing private Git history or journals. The 23 source/manifest/license/test blobs were matched to development main, and development platform and hosted evidence were reviewed; no new distribution build or independent fresh-agent onboarding trial was performed. See [validation](docs/validation.md). No binary release is implied.

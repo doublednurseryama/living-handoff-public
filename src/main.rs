@@ -15,6 +15,7 @@ use uuid::Uuid;
 mod execution;
 mod integrity;
 mod lock;
+mod portable;
 mod runner;
 mod state;
 mod state_view;
@@ -74,6 +75,13 @@ enum Action {
     Docs {
         #[command(flatten)]
         state: StateOptions,
+        /// Print the opt-in portable view v1 (JSON envelope) for this manifest.
+        #[arg(
+            long,
+            value_name = "MANIFEST",
+            conflicts_with_all = ["check", "readiness", "task_contract", "contract_commit", "expected_project_id", "state_version"]
+        )]
+        portable: Option<PathBuf>,
         #[arg(long)]
         check: Option<PathBuf>,
         #[command(flatten)]
@@ -895,6 +903,45 @@ fn packet_with_task(
     Ok(state)
 }
 
+// C5-A: opt-in portable view. Reuses the single state v1 evaluation and
+// never writes; refuses dirty or unstable source observations.
+fn portable_docs(
+    conn: &Connection,
+    rev: &Revision,
+    root: &Path,
+    manifest: &Path,
+) -> Result<String> {
+    let manifest = portable::load_manifest(root, manifest, &rev.commit)?;
+    let audit = audit(conn)?;
+    let first: String =
+        conn.query_row("SELECT payload FROM events ORDER BY seq LIMIT 1", [], |r| {
+            r.get(0)
+        })?;
+    let init = Event::decode(&first)?;
+    if init.kind != "init" {
+        return Err("invalid audited journal start".into());
+    }
+    portable::check_binding(root, &manifest, &init.id)?;
+    if rev.dirty {
+        return Err("PORTABLE_DIRTY_SOURCE: commit or set aside changes; a portable view must name a clean commit".into());
+    }
+    let read = read_snapshot(conn, rev, &audit)?;
+    let evidence = packet_evidence(conn, rev)?;
+    let after = revision(root)?;
+    if &after != rev {
+        return Err("PORTABLE_UNSTABLE_SOURCE: source changed during observation".into());
+    }
+    let state = state_view::project(rev, &after, &read, &audit, &evidence, None);
+    let notes = portable::FreeText {
+        task: evidence.task.as_deref(),
+        next_action: &read.lifecycle.next,
+        checkpoint_note: &read.lifecycle.note,
+    };
+    let snapshot = portable::snapshot(&manifest, &state, &notes)?;
+    let envelope = portable::envelope(&manifest, snapshot)?;
+    portable::render_envelope(&envelope)
+}
+
 fn run(cli: Cli) -> Result<()> {
     let root = cli.project.canonicalize()?;
     let git_root = PathBuf::from(git(&root, &["rev-parse", "--show-toplevel"])?).canonicalize()?;
@@ -1116,10 +1163,18 @@ fn run(cli: Cli) -> Result<()> {
             );
         }
         Action::Docs {
+            portable: Some(manifest),
+            ..
+        } => {
+            let conn = conn.transaction()?;
+            print!("{}", portable_docs(&conn, &rev, &root, &manifest)?);
+        }
+        Action::Docs {
             check,
             selection,
             readiness,
             state,
+            portable: None,
         } => {
             let conn = conn.transaction()?;
             let rendered = render_docs(&packet_with_task(

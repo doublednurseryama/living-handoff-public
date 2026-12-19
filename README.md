@@ -70,7 +70,7 @@ The early observations include successes, failures, uncertainty and negative com
 - [Local software and CLI reference](docs/cli.md) — technical details for developers.
 - [Validation and limitations](docs/validation.md) — what was tested, on which source, and what remains unverified.
 
-This source preview contains **C4 (version 0.1.0)** from the integrated development source. It adds opt-in state views for source, lifecycle, integrity and execution evidence. See [validation](docs/validation.md) for the evidence and limits of this source snapshot. The chat and research exercises remain available without building the CLI.
+This source preview contains **C5-A (version 0.1.0)** from development main. It retains C4's opt-in state views and adds an optional, read-only portable documentation projection: a reviewed manifest selects information for a JSON snapshot and a human-readable Markdown region. It does not automatically write documentation, verify its freshness in CI or register decisions. See the [CLI reference](docs/cli.md#opt-in-portable-documentation-c5-a) and [validation](docs/validation.md) for its evidence and limits. The chat and research exercises remain available without building the CLI.
 
 ## Try independent onboarding
 

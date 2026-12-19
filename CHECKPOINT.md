@@ -1,10 +1,10 @@
 # Living Handoff Public — source preview checkpoint
 
-Mode: Reduced / Git-backed. Scope: C4 source preview.
+Mode: Reduced / Git-backed. Scope: C5-A source preview · 19 December 2026.
 
-- The allowlisted source, manifest, license and test files match the integrated C4 implementation.
-- The opt-in state v1 views and disposable lifecycle walkthrough are documented. Bare commands retain legacy behavior. Authority remains unknown.
+- All 23 allowlisted source, manifest, license and test blobs match development main, including the C5-A portable projection; the public snapshot has not been separately rebuilt during this transfer.
+- The opt-in state v1 views, C5-A read-only portable view and disposable lifecycle walkthrough are documented. C5-B and C5-C remain future work. Bare commands retain legacy behavior. Authority remains unknown.
 - Existing research, the experimental portable-transfer proposal and both frozen fictional pilot packages carry forward as historical material.
 - Development receipts, tests of this distribution and independent fresh-agent results are separate evidence. Zero independent fresh-agent onboarding trials have been executed. Review [validation](docs/validation.md) and use the [fresh-agent protocol](docs/onboarding-acceptance.md) for a new trial.
 
-The earlier [public checkpoint](https://github.com/samcovin/living-handoff-public/blob/6d2df0306d48f2008894e17310cc4c68226a7846/CHECKPOINT.md) retains the C3 record and portable-transfer proposal. Owner approval covers this source-preview publication. Any binary distribution requires separate review and approval.
+The earlier [C4 checkpoint](https://github.com/samcovin/living-handoff-public/blob/e61cc1338fd1e8889292b7beafa5a8c571f51c86/CHECKPOINT.md) preserves the preceding public source preview. Owner direction covers this C5-A source-preview update. Any binary distribution requires separate review and approval.

@@ -266,6 +266,29 @@ impl<'de> Deserialize<'de> for Unique {
     }
 }
 
+/// Raw bytes of a regular blob at `document` in `commit`, read through the same
+/// verified commit/tree/blob chain as contract selection (no filters, fetch or
+/// working-tree access). Fails for absent, ignored, untracked or non-regular paths.
+pub(crate) fn subject_blob(root: &Path, commit: &str, document: &str) -> Result<Vec<u8>> {
+    commit_id(commit)?;
+    path(document)?;
+    let hash_len = match git(root, &["rev-parse", "--show-object-format"])?.as_str() {
+        "sha1" => 40,
+        "sha256" => 64,
+        _ => return Err("unsupported Git object hash format".into()),
+    };
+    require(
+        commit.len() == hash_len,
+        "commit identity does not match object format",
+    )?;
+    Ok(selected_blob(root, commit, document, hash_len)?.1)
+}
+
+/// Bounded JSON parse that rejects duplicate keys at every nesting level.
+pub(crate) fn unique_json(bytes: &[u8]) -> std::result::Result<Value, serde_json::Error> {
+    serde_json::from_slice::<Unique>(bytes).map(|document| document.0)
+}
+
 fn require(condition: bool, message: &str) -> Result<()> {
     if !condition {
         return Err(format!("task contract: {message}").into());
